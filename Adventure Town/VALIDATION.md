@@ -263,3 +263,36 @@ config, rig, compiler and runtime hashes and mesh counts; `runtime/REVIEW.md`
 records remaining limitations. All six are `ready-for-test-drive`, not final
 user art approval. New binary outputs are delivered by runtime ZIP for user
 extraction/commit; the separate play ZIP contains a standalone offline HTML.
+
+## Daylight and palette pass — 2026-11-28
+
+Shared `game/lighting.js` now shades the explorer, NPCs, transformed animals,
+imported scenery and authored box faces with a directional sun and broad sky
+fill. Authored hex colors are decoded from sRGB before shading, matching the
+linear GLB vertex colors. Surfaces are encoded once for display. A soft highlight
+shoulder preserves gradation in pale fur and plaster. Terrain has fresher greens,
+warm sand paths, turquoise water and lilac potion-shop tiles; the minimap follows
+the terrain palette. Source PNGs, PLYs and runtime GLBs are unchanged.
+
+Inspected matched Chromium captures before/after at the spawn, river, animal
+encounter and all three room types. The brighter shadow faces retain voxel form;
+paths and water separate more clearly from the grass, and shop floors are easier
+to distinguish from their furnishings. Some source shadows remain baked into
+converted assets; this pass does not recover unlit material colors.
+
+`npm test` passed: controller/friendship, real character rigs, synthetic conversion
+and TripoSplat CLI checks. Targeted numeric checks passed for sRGB roundtrips below
+the highlight shoulder, finite bounded monotonic output, preserved black,
+normal-length-invariant daylight and highlights below clipping. Final code changes
+after the full suite only adjusted surface palette/shading and minimap colors.
+
+The full existing `tests/browser.cjs` passed on the final build in Chromium with
+SwiftShader: HTTP source and offline/no network, WebGL silhouette pixels,
+pause/resume/focus, keyboard/camera, mobile touch and doors, all shops, swimming,
+candidate scenery, keyboard/touch berry-orb-form interactions, high garden landing,
+and no page errors. Software-rendered frame rates are not a target-device
+performance measurement. No new runtime dependencies or geometry were added.
+
+Offline handoff: `adventure-town-daylight-play-20261128-r1.zip` contains the final
+self-contained `adventure-town.html`; extract and open it directly in a browser.
+Source changes are committed on PR #27. No new asset-binary upload is needed.
