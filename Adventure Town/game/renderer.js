@@ -83,7 +83,7 @@ export function webRenderer(gl, canvas, staticVerts) {
   gl.enableVertexAttribArray(c);
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
-  gl.clearColor(0.54, 0.67, 0.57, 1);
+  gl.clearColor(0.73, 0.85, 0.9, 1);
   const sb = gl.createBuffer(), db = gl.createBuffer();
   const scenes = new WeakMap();
   let batches, visibleTriangles = 0;

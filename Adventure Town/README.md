@@ -47,6 +47,12 @@ The village block geometry, movement and camera come from the supplied prototype
 the model is now a standalone asset and code is split into model/world/renderer/
 controller modules. The offline file is generated, not committed.
 
+The town uses shared daylight for the player, animals, imported scenery and
+built surfaces. Sky fill keeps shaded voxel faces readable; linear-light shading
+and a soft highlight rolloff preserve pale fur and plaster. Fresh grass, warm
+paths, turquoise water and lilac shop tiles give the area a brighter palette.
+Original asset colors and geometry are retained in their GLBs.
+
 ## The new asset loop
 
 **Agent generates transparent PNGs → image ZIP to user → user commits PNGs and

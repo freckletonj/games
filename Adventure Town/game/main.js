@@ -1,7 +1,7 @@
 import { activeSceneryIds, sceneryGeometry } from "./scenery.js";
 import { activeCharacters, npcGeometry, modelForCharacter, characterGeometry } from "./characters.js";
 import { creatureForms, friends, offerBerry, stepFriends, catchFriend } from "./creatures.js";
-import { playerModel, poseCharacter, norm } from "./model.js";
+import { playerModel, poseCharacter } from "./model.js";
 const { positions, normals, colors, joints, weights, indices, clips, skeleton } =
   playerModel;
 import {
@@ -19,6 +19,7 @@ import {
   box,
   friendPuzzles,
 } from "./world.js";
+import { daylight, displayColor } from "./lighting.js";
 import { webRenderer } from "./renderer.js";
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -671,13 +672,6 @@ const charP = new Float32Array(positions.length),
   charBase = new Float32Array(positions.length);
 for (let i = 0; i < positions.length / 3; i++)
   for (let c = 0; c < 3; c++) charBase[i * 3 + c] = colors[i * 4 + c] / 255;
-const light = norm([0.6, 1, 0.75]);
-const srgb = (x) =>
-  clamp(
-    x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055,
-    0,
-    1,
-  );
 function skinCharacter() {
   if(player.form){
     const definition=creatureForms[player.form];
@@ -711,10 +705,8 @@ function skinCharacter() {
     charN[k] = ca * NX + sa * NZ;
     charN[k + 1] = NY;
     charN[k + 2] = -sa * NX + ca * NZ;
-    const nl = Math.hypot(charN[k], charN[k + 1], charN[k + 2]) || 1;
-    const lighting = 0.71 + 0.38 * Math.max(0,
-      (charN[k] * light[0] + charN[k + 1] * light[1] + charN[k + 2] * light[2]) / nl);
-    for (let c = 0; c < 3; c++) charLit[k + c] = srgb(charBase[k + c] * lighting);
+    const lighting = daylight(charN[k], charN[k + 1], charN[k + 2]);
+    for (let c = 0; c < 3; c++) charLit[k + c] = displayColor(charBase[k + c], lighting);
     lowest = Math.min(lowest, Y);
   }
   let offset = player.y - (player.swimming ? 0.22 : player.clip === "Jump" ? lowest : 0);
@@ -868,11 +860,11 @@ function mapPoint(x, z) {
   return [132 + x * 7.7, 96 + z * 7.5];
 }
 function drawMap() {
-  mc.fillStyle = "#6e8f55";
+  mc.fillStyle = "#8bb25e";
   mc.fillRect(0, 0, 264, 192);
-  mc.fillStyle = "#4b9598";
+  mc.fillStyle = "#42b0b5";
   mc.fillRect(119, 6, 26, 180);
-  mc.fillStyle = "#c5b388";
+  mc.fillStyle = "#d9c393";
   mc.fillRect(20, 90, 224, 12);
   mc.fillStyle = "#9c744a";
   mc.fillRect(115, 88, 34, 16);

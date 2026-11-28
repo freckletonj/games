@@ -1,4 +1,5 @@
-import { characterModel, poseCharacter, norm } from "./model.js";
+import { characterModel, poseCharacter } from "./model.js";
+import { daylight, displayColor } from "./lighting.js";
 import { townCharacters } from "./town-characters.js";
 
 // BEGIN_CHARACTERS_LOAD
@@ -19,9 +20,6 @@ const npcModels = new Map(
 );
 // END_CHARACTERS_LOAD
 
-const npcLight = norm([0.6, 1, 0.75]);
-const npcSrgb = (x) =>
-  Math.min(1, x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055);
 let npcScene,
   npcFrame,
   npcPacked = new Float32Array();
@@ -38,8 +36,8 @@ export function characterGeometry(model, clip, time, position, angle, scale, ver
   const lit=new Float32Array(model.positions.length);
   for(let i=0;i<model.positions.length/3;i++){
     const k=i*3,nx=posed.normals[k],ny=posed.normals[k+1],nz=posed.normals[k+2];
-    const shade=.71+.38*Math.max(0,((co*nx+si*nz)*npcLight[0]+ny*npcLight[1]+(-si*nx+co*nz)*npcLight[2])/Math.hypot(nx,ny,nz));
-    for(let c=0;c<3;c++)lit[k+c]=npcSrgb(model.colors[i*4+c]/255*shade);
+    const shade=daylight(co*nx+si*nz,ny,-si*nx+co*nz);
+    for(let c=0;c<3;c++)lit[k+c]=displayColor(model.colors[i*4+c]/255,shade);
   }
   for(const index of model.indices){
     const k=index*3,x=posed.positions[k],z=posed.positions[k+2];

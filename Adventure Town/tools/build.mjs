@@ -39,6 +39,7 @@ const characters = read("game/characters.js").replace(
 const world = read("game/world.js");
 const js = [
   read("game/glb.js"),
+  read("game/lighting.js"),
   read("game/town-assets.js"),
   read("game/town-characters.js"),
   read("game/creatures.js"),

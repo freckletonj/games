@@ -1,6 +1,6 @@
+import { daylight, displayColor, srgbToLinear } from "./lighting.js";
 import { sceneryGeometry } from "./scenery.js";
 import { townCharacters } from "./town-characters.js";
-const clampColor = (x, a, b) => Math.max(a, Math.min(b, x));
 const solids = [],
   staticData = [],
   dynamicData = [];
@@ -12,11 +12,8 @@ const rand = () => {
 };
 function color(hex, shade = 1) {
   let v = parseInt(hex.slice(1), 16);
-  return [
-    (((v >> 16) & 255) * shade) / 255,
-    (((v >> 8) & 255) * shade) / 255,
-    ((v & 255) * shade) / 255,
-  ].map((x) => clampColor(x, 0, 1));
+  return [16, 8, 0].map((shift) =>
+    displayColor(srgbToLinear(((v >> shift) & 255) / 255), shade));
 }
 function tri(a, b, c, col) {
   dest.push(...a, ...col, ...b, ...col, ...c, ...col);
@@ -42,11 +39,11 @@ function box(x, y, z, w, h, d, c, collide = false, shade = 1) {
     [a, t, r],
   ];
   for (let [ids, s] of [
-    [[4, 7, 6, 5], 1.06],
-    [[0, 4, 5, 1], 0.81],
-    [[1, 5, 6, 2], 0.88],
-    [[2, 6, 7, 3], 0.96],
-    [[3, 7, 4, 0], 0.7],
+    [[4, 7, 6, 5], daylight(0, 1, 0)],
+    [[0, 4, 5, 1], daylight(0, 0, -1)],
+    [[1, 5, 6, 2], daylight(1, 0, 0)],
+    [[2, 6, 7, 3], daylight(0, 0, 1)],
+    [[3, 7, 4, 0], daylight(-1, 0, 0)],
   ])
     quad(...ids.map((i) => p[i]), color(c, s * shade));
   if (collide) solids.push({ a, b, l, r, bottom: y, top: t });
@@ -57,7 +54,7 @@ function tile(x, z, w, d, c, y = 0.002) {
     [x - w / 2, y, z + d / 2],
     [x + w / 2, y, z + d / 2],
     [x + w / 2, y, z - d / 2],
-    color(c),
+    color(c, daylight(0, 1, 0)),
   );
 }
 function roof(x, y, z, w, d, h, c) {
@@ -135,7 +132,7 @@ function house(x, z, w, d, h, c, roofcol) {
 function tree(x, z, s = 1) {
   box(x, 0, z, 0.28 * s, 1.55 * s, 0.28 * s, "#79553b", true);
   let h = 1.1 * s;
-  box(x, h, z, 1.2 * s, 0.65 * s, 1.1 * s, "#436e45");
+  box(x, h, z, 1.2 * s, 0.65 * s, 1.1 * s, "#42784e");
   box(
     x - 0.3 * s,
     h + 0.35 * s,
@@ -143,7 +140,7 @@ function tree(x, z, s = 1) {
     0.88 * s,
     0.7 * s,
     0.9 * s,
-    "#64894c",
+    "#6b9c50",
   );
   box(
     x + 0.33 * s,
@@ -152,9 +149,9 @@ function tree(x, z, s = 1) {
     0.9 * s,
     0.77 * s,
     0.91 * s,
-    "#759b50",
+    "#82ad57",
   );
-  box(x, h + 0.88 * s, z, 0.78 * s, 0.54 * s, 0.76 * s, "#8ba95b");
+  box(x, h + 0.88 * s, z, 0.78 * s, 0.54 * s, 0.76 * s, "#a2c76a");
   box(
     x - 0.46 * s,
     h + 0.07 * s,
@@ -162,7 +159,7 @@ function tree(x, z, s = 1) {
     0.56 * s,
     0.55 * s,
     0.64 * s,
-    "#527a46",
+    "#52874c",
   );
   box(
     x + 0.48 * s,
@@ -171,7 +168,7 @@ function tree(x, z, s = 1) {
     0.54 * s,
     0.55 * s,
     0.58 * s,
-    "#557f47",
+    "#5c914e",
   );
 }
 function bush(x, z, s = 1) {
@@ -337,7 +334,7 @@ for (let side of [-1, 1])
     for (let j = 0; j < 24; j++) {
       let x = side * (2.2 + i),
         z = -11.5 + j;
-      let greens = ["#819d59", "#7c9855", "#829e5b", "#779452", "#85a05d"];
+      let greens = ["#91b964", "#8bb25e", "#94bb68", "#86ad5b", "#98be6b"];
       tile(x, z, 1.002, 1.002, greens[Math.floor(rand() * greens.length)]);
     }
 // A deeper riverbed leaves room for the Tidefox's authored dive depth.
@@ -348,7 +345,7 @@ for (let j = 0; j < 24; j++)
     -11.5 + j,
     3.42,
     1.01,
-    j % 3 === 0 ? "#579f9d" : j % 3 === 1 ? "#539998" : "#509494",
+    j % 3 === 0 ? "#48b7b9" : j % 3 === 1 ? "#42b0b5" : "#3ba9b0",
     -0.41,
   );
 for (let s of [-1, 1])
@@ -373,29 +370,29 @@ for (let i = 0; i < 90; i++) {
     z,
     0.15 + rand() * 0.46,
     0.032 + rand() * 0.08,
-    rand() > 0.5 ? "#83bab2" : "#66aca8",
+    rand() > 0.5 ? "#a1dfd5" : "#75cdc8",
     -0.4 + rand() * 0.002,
   );
 }
 // Main crossing and winding footpaths.
 for (let i = 0; i < 27; i++) {
   let x = -13 + i;
-  if (Math.abs(x) > 1.75) tile(x, 0, 1.03, 1.45, "#bcac82", 0.012);
+  if (Math.abs(x) > 1.75) tile(x, 0, 1.03, 1.45, "#d9c393", 0.012);
 }
 for (let j = 0; j < 11; j++) {
   let z = 1 + j * 0.7;
-  tile(-5.2 + 0.3 * Math.sin(j * 0.7), z, 1.12, 0.78, "#b9aa80", 0.013);
+  tile(-5.2 + 0.3 * Math.sin(j * 0.7), z, 1.12, 0.78, "#d4bd8a", 0.013);
   tile(
     6.2 + 0.35 * Math.sin(j * 0.65),
     -1 - j * 0.73,
     1.07,
     0.8,
-    "#b9aa80",
+    "#d4bd8a",
     0.013,
   );
 }
 for (let j = 0; j < 10; j++)
-  tile(-8.8 + 0.3 * Math.sin(j), -1 - j * 0.72, 1.0, 0.77, "#b9aa80", 0.014);
+  tile(-8.8 + 0.3 * Math.sin(j), -1 - j * 0.72, 1.0, 0.77, "#d4bd8a", 0.014);
 for (let s of [-1, 1]) {
   box(s * 2.32, 0, 0, 0.46, 0.14, 1.65, "#9b7751", true);
   box(s * 2.05, 0, 0, 0.35, 0.27, 1.65, "#9b7751", true);
@@ -467,7 +464,7 @@ for (const stone of steppingStones) {
   });
 }
 // Sandy banks make swim entry and exit easy to spot.
-for (const side of [-1, 1]) tile(side * 2.15, 7.8, 0.95, 2.2, "#c5ba8f", 0.015);
+for (const side of [-1, 1]) tile(side * 2.15, 7.8, 0.95, 2.2, "#e3d2a2", 0.015);
 
 // Inn sign and outdoor table.
 box(-4.13, 0.78, -2.21, 0.1, 0.1, 0.44, "#745236");
@@ -686,7 +683,7 @@ function interior(kind) {
         0.49,
         0.49,
         kind === "potions"
-          ? ((Math.round(x*2)+Math.round(z*2))%2 ? "#b1a6b5" : "#91869c")
+          ? ((Math.round(x*2)+Math.round(z*2))%2 ? "#c4b3d6" : "#a798bf")
           : kind === "grocery"
             ? "#b3a580"
             : "#b99c74",

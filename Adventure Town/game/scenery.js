@@ -1,4 +1,5 @@
 import { readGlb } from "./glb.js";
+import { daylight, displayColor } from "./lighting.js";
 import { townAssets } from "./town-assets.js";
 // BEGIN_SCENERY_LOAD
 const sceneryQuery = new URLSearchParams(location.search);
@@ -29,8 +30,6 @@ export function sceneryGeometry(id, position, angle = 0, scale = 1) {
   const vertices = new Float32Array(indices.length * 6),
     co = Math.cos(angle),
     si = Math.sin(angle);
-  const linearToSrgb = (x) =>
-    Math.min(1, x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055);
   for (let i = 0; i < indices.length; i++) {
     const k = indices[i],
       v = k * 3,
@@ -41,13 +40,10 @@ export function sceneryGeometry(id, position, angle = 0, scale = 1) {
     const nx = co * n[v] + si * n[v + 2],
       ny = n[v + 1],
       nz = -si * n[v] + co * n[v + 2];
-    const shade =
-      0.71 +
-      0.38 *
-        Math.max(0, (nx * 0.6 + ny + nz * 0.75) / Math.hypot(0.6, 1, 0.75));
+    const shade = daylight(nx, ny, nz);
     for (let channel = 0; channel < 3; channel++)
-      vertices[o + 3 + channel] = linearToSrgb(
-        (c[k * 4 + channel] / 255) * shade,
+      vertices[o + 3 + channel] = displayColor(
+        c[k * 4 + channel] / 255, shade,
       );
   }
   return vertices;
