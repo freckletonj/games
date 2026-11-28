@@ -296,3 +296,40 @@ performance measurement. No new runtime dependencies or geometry were added.
 Offline handoff: `adventure-town-daylight-play-20261128-r1.zip` contains the final
 self-contained `adventure-town.html`; extract and open it directly in a browser.
 Source changes are committed on PR #27. No new asset-binary upload is needed.
+
+## Scene shadows and surface depth — 2026-11-28
+
+The daylight follow-up replaces uniformly filled faces with a stronger directional
+sun and lower sky fill, keeping the previous top-face brightness. The renderer
+now bakes an RGBA8 sun-depth map from each complete static scene once and caches
+it across room changes. Camera culling does not remove offscreen shadow casters.
+Four nearest-depth comparisons soften the edges; receiving-plane depth correction
+and matched base-256/UNORM8 packing prevent striped self-shadows. Temporary depth
+attachments are released after baking. This adds no per-frame scene depth pass.
+
+Trees, roofs and furniture cast onto other scenery. Characters receive those
+shadows and retain their existing ground contact shadows; this is not a new
+animated-character sun-shadow system. Dynamic puzzle geometry remains outside the
+static bake. Subtle world-space grain on scenery breaks up uniform grass, floors
+and canopy blocks without moving with the camera. No source assets, runtime GLBs,
+colliders, gameplay rules or dependencies changed. WebGL fragment high precision
+and OES_standard_derivatives are required by the shadow shaders.
+
+Matched before/after captures were inspected at spawn, the wider tree/river view,
+grocery and potion shop. Checked overlap shading on stepped canopies, contact
+beneath props, clear sunlit floors and shadow stability during camera changes.
+The existing `npm test` suite passed. After final shader refinements,
+`tests/shadows.cjs` passed real Chromium/SwiftShader pixel checks for a visible
+cast shadow, unchanged placement under camera rotation, an offscreen caster,
+clean unoccluded receiver samples, texture reuse and restoration after scene
+switches, and no WebGL/page errors. Browser captures are review evidence; software
+rendering does not establish target-device frame rates.
+
+Offline handoff: `adventure-town-shadows-play-20261128-r2.zip` contains the final
+self-contained `adventure-town.html`. Extract and open directly. The renderer and
+tests are committed on PR #27; no additional asset-binary upload is required.
+
+The full existing `tests/browser.cjs` playthrough also passed: HTTP source and
+offline/no network, real WebGL silhouette pixels, pause/focus, keyboard/camera,
+mobile touch and room doors, shop interactions, bank-to-bank swimming, candidate
+scenery, keyboard/touch friendship, the high garden landing and no page errors.

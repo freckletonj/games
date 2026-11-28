@@ -47,11 +47,13 @@ The village block geometry, movement and camera come from the supplied prototype
 the model is now a standalone asset and code is split into model/world/renderer/
 controller modules. The offline file is generated, not committed.
 
-The town uses shared daylight for the player, animals, imported scenery and
-built surfaces. Sky fill keeps shaded voxel faces readable; linear-light shading
-and a soft highlight rolloff preserve pale fur and plaster. Fresh grass, warm
-paths, turquoise water and lilac shop tiles give the area a brighter palette.
-Original asset colors and geometry are retained in their GLBs.
+The town uses directional sunlight, sky fill and softly filtered shadows from
+actual scene geometry. Trees, roofs and furniture cast onto nearby surfaces;
+subtle world-space grain breaks up flat grass and floors without moving when the
+camera turns. Sunlit and shaded voxel faces have stronger separation while pale
+fur and plaster retain their highlight rolloff. Static shadows bake once per room
+and are cached; moving characters receive scenery shadows and keep their contact
+shadows. WebGL surface derivatives are required. Original asset GLBs are unchanged.
 
 ## The new asset loop
 
@@ -151,3 +153,7 @@ bank-to-bank, previews a candidate static GLB, and checks mobile touch controls,
 exercises keyboard/touch friendship and the garden double jump, and writes temporary review captures under ignored `dist/review/`.
 The browser checks also verify pause focus and actual WebGL silhouette pixels,
 so a visible player keeps its original colors while an occluded player is marked.
+
+The additional `node tests/shadows.cjs` check renders a small test scene through
+the real GPU path and verifies cast shadows, camera-independent placement,
+offscreen casters, clean flat receivers, and reuse after switching rooms.
