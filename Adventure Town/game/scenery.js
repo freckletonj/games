@@ -1,22 +1,21 @@
 import { readGlb } from "./glb.js";
+import { daylight, displayColor } from "./lighting.js";
 import { townAssets } from "./town-assets.js";
 // BEGIN_SCENERY_LOAD
-const sceneryMeshes = new Map();
 const sceneryQuery = new URLSearchParams(location.search);
-for (const asset of townAssets) {
-  const path =
+const sceneryPaths = townAssets.map((asset) => ({
+  id: asset.id,
+  path:
     sceneryQuery.get("scenery") === asset.id
       ? sceneryQuery.get("candidate")
-      : asset.runtime;
-  if (path === null) continue;
+      : asset.runtime,
+})).filter(({ path }) => path !== null);
+const sceneryMeshes = new Map(await Promise.all(sceneryPaths.map(async ({ id, path }) => {
   const result = await fetch(new URL("../" + path, import.meta.url));
   if (!result.ok)
-    throw Error(`Scenery ${asset.id} failed to load: ${result.status}`);
-  sceneryMeshes.set(
-    asset.id,
-    readGlb(new Uint8Array(await result.arrayBuffer())),
-  );
-}
+    throw Error(`Scenery ${id} failed to load: ${result.status}`);
+  return [id, readGlb(new Uint8Array(await result.arrayBuffer()))];
+})));
 // END_SCENERY_LOAD
 export function sceneryGeometry(id, position, angle = 0, scale = 1) {
   if (!sceneryMeshes.has(id)) return null; // Explicitly unconverted slot; its authored placeholder remains.
@@ -31,8 +30,6 @@ export function sceneryGeometry(id, position, angle = 0, scale = 1) {
   const vertices = new Float32Array(indices.length * 6),
     co = Math.cos(angle),
     si = Math.sin(angle);
-  const linearToSrgb = (x) =>
-    Math.min(1, x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055);
   for (let i = 0; i < indices.length; i++) {
     const k = indices[i],
       v = k * 3,
@@ -43,13 +40,10 @@ export function sceneryGeometry(id, position, angle = 0, scale = 1) {
     const nx = co * n[v] + si * n[v + 2],
       ny = n[v + 1],
       nz = -si * n[v] + co * n[v + 2];
-    const shade =
-      0.71 +
-      0.38 *
-        Math.max(0, (nx * 0.6 + ny + nz * 0.75) / Math.hypot(0.6, 1, 0.75));
+    const shade = daylight(nx, ny, nz);
     for (let channel = 0; channel < 3; channel++)
-      vertices[o + 3 + channel] = linearToSrgb(
-        (c[k * 4 + channel] / 255) * shade,
+      vertices[o + 3 + channel] = displayColor(
+        c[k * 4 + channel] / 255, shade,
       );
   }
   return vertices;
