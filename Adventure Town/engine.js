@@ -13,13 +13,13 @@ export function begin(room='orchard'){
 }
 export function stone(g){
   const f=level(g)
-  return f.stone.map((v,i)=>v+(f.switch[i]-v)*g.pushes/3)
+  return f.stone.map((v,i)=>v+(f.switch[i]-v)*g.pushes/f.pushes)
 }
 export function target(g){
   const f=level(g)
   if(!g.caught) return f.friend.slice(1)
   if(f.trail) return f.trail
-  return g.pushes===3 ? [1890,540] : stone(g)
+  return g.pushes===f.pushes ? f.exit.at : stone(g)
 }
 export function ready(g){
   const s=species[kind(g)]
@@ -45,8 +45,9 @@ function meet(g,input){
 export function platforms(g,time=g.age){
   return level(g).ledges.map(([x,y,w,a])=>[x+a*Math.sin(time/55),y,w])
 }
-function resetJump(p){
-  Object.assign(p,{x:110,y:400,vy:0,on:0})
+function resetJump(g,p){
+  const f=level(g)
+  Object.assign(p,{x:f.jumpStart,y:f.ledges[0][1],vy:0,on:0})
 }
 function jump(g,p,input){
   const pads=platforms(g)
@@ -70,7 +71,7 @@ function jump(g,p,input){
       break
     }
   }
-  if(p.y>600) resetJump(p)
+  if(p.y>600) resetJump(g,p)
   if(p===g.players[0] && p.on===pads.length-1 && p.x>=pads.at(-1)[0]) mode(g,'won')
 }
 function walk(g,p,input){
@@ -83,8 +84,8 @@ function walk(g,p,input){
     if(solids.every(([center,r])=>distance({...p,[key]:value},center)>=r)) p[key]=value
   }
   if(p!==g.players[0]) return
-  if(f.east && g.pushes===3 && p.x===1890 && Math.abs(p.y-540)<100){
-    const next=begin(f.east)
+  if(f.exit && g.pushes===f.pushes && p.x===f.exit.at[0] && Math.abs(p.y-f.exit.at[1])<f.exit.radius){
+    const next=begin(f.exit.to)
     next.players.forEach((q,i)=>Object.assign(q,{last:g.players[i].last,bubble:i===1}))
     Object.assign(g,next)
     return
@@ -93,11 +94,11 @@ function walk(g,p,input){
   if(!g.caught){
     p.changed=false
     mode(g,'meet')
-  }else if(f.stone && g.pushes<3 && power(p)==='push' && p.x<stone(g)[0]){
+  }else if(f.stone && g.pushes<f.pushes && power(p)==='push' && p.x<stone(g)[0]){
     g.pushes++
   }else if(f.trail && power(p)==='spring'){
     mode(g,'jump')
-    g.players.forEach(resetJump)
+    g.players.forEach(q=>resetJump(g,q))
     g.players[1].bubble=true
   }
 }
@@ -135,7 +136,7 @@ export function step(g,lead={},partner={}){
   }
   if(Math.abs(one.x-two.x)>370 || Math.abs(one.y-two.y)>180) two.bubble=true
   if(two.bubble){
-    const left=g.mode==='jump'?one.x>780:one.x>1650 || one.dir===1 && one.x>110
+    const left=g.mode==='jump'?one.x>780:one.x>1650 || one.x>110 && target(g)[0]>one.x
     Object.assign(two,{x:one.x+(left?-80:80),y:Math.max(95,one.y-55),walking:false})
   }
 }

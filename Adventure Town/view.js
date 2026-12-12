@@ -36,7 +36,7 @@ function shadow(x,y,w){
 }
 function player(g,i){
   const p=g.players[i], body=p.changed?p.last:['rose','sky'][i]
-  const moving=(p.walking && g.tick%18<9) || (g.mode==='jump' && p.on===null)
+  const moving=g.mode!=='won' && ((p.walking && g.tick%18<9) || (g.mode==='jump' && p.on===null))
   const stride=p.changed?species[body].stride:body+'Step'
   const pose=moving?stride:body
   if(p.bubble){
@@ -60,7 +60,7 @@ function town(g){
     things.push(['rock',...stone(g),90])
   }
   if(!g.caught) things.push([kind(g),...f.friend.slice(1),92])
-  else if(f.trail || g.pushes===3) things.push(['star',...target(g),68])
+  else if(f.trail || g.pushes===f.pushes) things.push(['star',...target(g),68])
   g.players.forEach((q,i)=>things.push([i,q.x,q.y]))
   for(const [id,a,b,w] of things.sort((u,v)=>u[2]-v[2])){
     if(typeof id==='number'){player(g,id);continue}
@@ -112,11 +112,11 @@ function hint(g){
     return kind(g)==='cub'?'F    Offer two berries, one at a time':'F    Give a berry, then G during the leap'
   }
   if(!g.caught) return (close?'F    Meet ':'W A S D    Find ')+species[kind(g)].name
-  if(g.pushes===3) return 'Walk around the stone and follow the star east'
+  if(g.pushes===f.pushes) return 'Walk around the stone and follow the star east'
   if(!p.changed) return 'T    Transform into '+species[p.last].name
   if(f.trail) return close?'F    Start the sky trail':'Follow the star to the sky trail'
   if(!close || p.x>=stone(g)[0]) return 'Move to the left side of the stone'
-  return 'F    Push onto the gold switch    '+g.pushes+' / 3'
+  return 'F    Push onto the gold switch    '+g.pushes+' / '+f.pushes
 }
 export function render(g){
   if(lastMode==='town' && g.mode!=='town'){
@@ -152,7 +152,8 @@ export function render(g){
       c.translate(-pan,0)
       c.scale(1.24,1.08)
       for(const [x,y,w] of pads) sprite('ledge',x,y+w*.63,w)
-      sprite('star',pads.at(-1)[0],pads.at(-1)[1]-20,71)
+      if(g.mode!=='won') sprite('star',pads.at(-1)[0],pads.at(-1)[1]-20,71)
+      else sprite('star',g.players[0].x,g.players[0].y-102,60)
       player(g,1)
       player(g,0)
     }

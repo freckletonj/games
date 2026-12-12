@@ -7,7 +7,8 @@ export const species = {
 export const frames = {
   orchard: {
     title:'Applecross', start:[570,540], friend:['cub',...project(-1,1)],
-    stone:[1152,540], switch:[1344,540], east:'summit',
+    stone:[1152,540], switch:[1344,540], pushes:3,
+    exit:{to:'summit', at:[1890,540], radius:100},
     scenery:[
       ['house',485,380,300],['house',1060,330,240],['tree',740,340,210],
       ['tree',240,620,245],['tree',450,850,265],['tree',864,920,245],
@@ -17,7 +18,7 @@ export const frames = {
   },
   summit: {
     title:'Clover Heights', start:[130,540], friend:['bun',...project(-3,3)],
-    trail:[960,540],
+    trail:[960,540], jumpStart:110,
     // Platform center, surface y, width, horizontal travel amplitude.
     ledges:[[135,400,245,0],[415,292,170,54],[715,218,235,0]],
     scenery:[
