@@ -3,7 +3,7 @@
 Run `npm test && npm run build` from this folder with Node 22.12+ or 24.
 Open `dist/adventure-town.html` directly. No install or server is needed.
 
-Explore Cider Quay and Bellflower Hill on one continuous map. Footprints,
+Play as two princess adventurers in rose and sapphire. Explore Cider Quay and Bellflower Hill on one continuous map. Footprints,
 water and the bridge determine where you can go. The camera pitches down
 and turns toward the action without moving the actors into another scene.
 
@@ -12,10 +12,14 @@ and turns toward the action without moving the actors into another scene.
 | Walk | WASD | Arrows |
 | Change form in town | T | Right Shift |
 | Jump on the trail | Space | Enter |
-| Meet, feed, enter trail | F | Follows P1 |
-| Throw orb or leave side view | G or Escape | Shares the catch |
+| Meet or enter trail | F | Follows P1 |
+| Offer berry | F | Enter |
+| Throw orb | G | Enter when ready |
+| Leave side view | Escape | Follows P1 |
 
-P1 leads. Any fresh P2 key pops their bubble. There is no save file or network play.
+P1 leads. Any fresh P2 key pops their bubble. If P2 is floating during an
+encounter, tap once to rejoin and again to help. P2 can keep tapping Enter
+without wasting berries or cancelling a catch. Both players share the new form. There is no save file or network play.
 
 **Bramble.** Approach the cub, press F to meet and F to offer a berry.
 Give Bramble space by walking away when prompted, then press G.
@@ -25,7 +29,7 @@ Walk around the block. You can cross the bridge in either direction.
 **Pip.** Feed the rabbit and throw the orb during the leap. You can offer
 another berry after a miss. Transform and follow the path to the floating
 ledges. Press F to lower the camera, then run and jump with D and Space.
-Ride the moving ledge toward the next one. You can retry from the grass
+Tap for a short hop or hold for a full spring. Ride the moving ledge toward the next one. You can retry from the grass
 and keep exploring after collecting the star.
 
 ## Art and replay

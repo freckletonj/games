@@ -15,10 +15,10 @@ function camera(g){
     x:meet?(f.x+p.x)/2:p.x+(jump?117:0),
     y:meet?(f.y+p.y)/2:p.y,
     yaw:meet?angle:0,side:meet||jump?1:0,
-    zoom:meet?2.12:jump?1.13:1,
+    zoom:meet?(g.players[1].bubble?2.12:1.74):jump?1.13:1,
     base:meet?363:jump?423+p.z*.29:323
   }
-  const ease=1-Math.exp(-Math.max(1,g.tick-(cam.tick||0))*.13)
+  const ease=1-Math.exp(-(g.tick-(cam.tick||0))*.13)
   for(const key in goal) cam[key]+=(goal[key]-cam[key])*ease
   cam.tick=g.tick
   cam.sin=Math.sin(cam.yaw)
@@ -77,7 +77,7 @@ function cottage(x,y,w){
   face(walls[1],at(a,1,1.82),at(a,-1,1.82),at(a,1,0))
   face(walls[0],at(-1,b,1.82),at(1,b,1.82),at(-1,b,0))
   if(b>0 && w>180){
-    face(sprites.awning,at(-.78,1,1.68),at(.78,1,1.68),at(-.78,1.48,.84))
+    face(sprites.awning,at(-.78,1,2.05),at(.78,1,2.05),at(-.78,1.48,1.23))
   }
   poly('#ffdd94',at(-1,b,1.8),at(1,b,1.8),at(0,b,3.05))
   oval(...at(0,b,2.13),w*.044*cam.zoom,w*.056*cam.zoom,'#65373a')
@@ -177,7 +177,7 @@ function person(g,p,i){
   const phase=p.stride/10, hop=walk?Math.abs(Math.sin(phase))*5:0
   let pose=air || hop>3?stridePose[id]:id
   if(!p.changed && p.away && g.mode==='town') pose=id+'Back'
-  if(!i && g.mode==='orb') pose=id+'Cast'
+  if(g.mode==='orb' && i===g.caster) pose=i?'skyCast':'roseCast'
   const foot=g.mode==='jump'?Math.max(0,...platforms(g.tick)
     .filter(([x,z,w])=>Math.abs(p.x-x)<=w/2 && z<=p.z).map(pad=>pad[1])):0
   const radius=clamp(28-(p.z-foot)*.09,11,28)
@@ -187,7 +187,13 @@ function person(g,p,i){
   sprite(pose,p.x,p.y,p.z+hop,(p.changed?79:92)*scale,p.dir)
   if(i && p.changed) sprite('orb',p.x,p.y,p.z+75,20)
   burst(p,g.tick-p.transformed,'#fc84da')
-  if(g.mode==='jump') burst(p,settle,'#ffe5a1')
+  if(g.mode==='jump'){
+    burst(p,settle,'#ffe5a1')
+    if(g.tick-p.launched<10){
+      const t=(g.tick-p.launched)/10
+      oval(...point(p.x,p.y,foot),32+15*t,4*(1-t),'#fff2be9c')
+    }
+  }
   if(!i) burst(p,g.tick-g.wonAt,'#ffbd3e')
 }
 function creature(g,f,i){
@@ -199,9 +205,11 @@ function creature(g,f,i){
   if(!casting || g.age<21) sprite(leap?'bunLeap':f.id,f.x,f.y,leap,82,p.dir===1 && (feeding||casting)?-1:p.x<f.x?-1:1)
   if((feeding && g.fed && t<31) || casting){
     const u=Math.min(1,casting?g.age/21:t/30)
-    sprite(casting?'orb':'berry',p.x+(f.x-p.x)*u,p.y+(f.y-p.y)*u,
+    const from=g.players[casting?g.caster:g.feeder]
+    sprite(casting?'orb':'berry',from.x+(f.x-from.x)*u,from.y+(f.y-from.y)*u,
       20+45*Math.sin(Math.PI*u),casting?35+u**8*55:29)
   }
+  if(casting) burst({...f,z:0},g.age-20,'#8affff')
   if(feeding && ready(g)) sprite('star',f.x,f.y,leap+82,26)
 }
 function stack(x,y,z,w){
@@ -284,10 +292,11 @@ function objects(g){
 function cue(g){
   const p=g.players[0],f=friends[g.focus]
   if(g.mode==='meet'){
-    if(ready(g)) return 'G   •   Cast your orb!'
+    const help=g.players[1].bubble?'':'   ·   P2 Enter'
+    if(ready(g)) return 'G   •   Cast your orb!'+help
     if(g.fed && g.age-g.meal<42) return 'Crunch…'
     if(g.fed && f.retreat) return (p.dir===1?'A':'D')+'   •   Step back to give Bramble space'
-    return f.window?'F   •   Feed Pip, then catch the leap':'F   •   Offer Bramble a berry'
+    return (f.window?'F   •   Feed Pip, then catch the leap':'F   •   Offer Bramble a berry')+help
   }
   if(g.mode==='orb') return f.name+' joined you!'
   if(g.won) return g.mode==='jump'?'Star collected!   •   Esc to explore':'Orchard Star found!'
@@ -297,7 +306,10 @@ function cue(g){
   if(!g.caught[0])return 'WASD   •   Find Bramble by the east path'
   if(!p.changed)return 'T   •   Become '+friends[p.last].name
   if(g.stone===track.end && p.x<track.end)return 'Go around the block to the bridge'
-  if(g.stone<track.end)return 'Push the block east by walking into it'
+  if(g.stone<track.end){
+    if(p.x>g.stone-25 || Math.abs(p.y)>42) return 'Line up on the left side of the block'
+    return 'Walk right to push the block onto the switch'
+  }
   if(!g.caught[1])return 'Cross the bridge to find Pip'
   return distance(p,trail)<85?'F   •   Take the sky trail':'Follow the path east to the sky trail'
 }

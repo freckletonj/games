@@ -40,9 +40,13 @@ function meet(g,input,help){
   }
   const willing=ready(g)
   if(input.back) mode(g,'town')
-  else if((input.orb || help) && willing) mode(g,'orb')
+  else if((input.orb || help) && willing){
+    g.caster=help && !input.orb?1:0
+    mode(g,'orb')
+  }
   else if((input.act || help) && (!g.fed || f.window && g.age-g.meal>f.window[1])){
     g.fed=Math.min(f.meals,g.fed+1)
+    g.feeder=help && !input.act?1:0
     g.meal=g.age
   }
 }
@@ -102,9 +106,11 @@ function walk(g,p,input){
     if(!land(next.x,next.y,g.bridge) || solid(next.x,next.y)) continue
     if(distance(next,rock(g))<53){
       if(p===g.players[0] && power(p)==='push' && key==='x' && dx>0 && p.x<g.stone && Math.abs(p.y)<42 && g.stone<track.end){
-        g.stone=Math.min(track.end,g.stone+speed*.65)
+        // Slide toward the centerline before applying force to the rail.
         p.y*=.86
-        p.x=g.stone-53
+        const contact=Math.sqrt(53**2-p.y**2)
+        g.stone=Math.min(track.end,g.stone+speed*.65)
+        p.x=g.stone-contact
       }
       continue
     }
@@ -161,15 +167,24 @@ export function step(g,lead={},partner={}){
       if(g.mode!==start) break
     }
   }
+  if(g.mode==='meet' && distance(one,two)>155) two.bubble=true
   if(distance(one,two)>340 || Math.abs(one.z-two.z)>204) two.bubble=true
   if(two.bubble){
     Object.assign(two,{x:one.x-one.dir*73,y:one.y,z:one.z+62,walking:false})
     if(partner.press){
-      Object.assign(two,one,{bubble:false})
-      if(g.mode==='town'){
-        const x=one.x-one.dir*54
-        if(land(x,one.y,g.bridge) && !solid(x,one.y) && Math.hypot(x-g.stone,one.y)>53 &&
-          friends.every((f,i)=>g.caught[i] || Math.hypot(x-f.x,one.y-f.y)>55)) two.x=x
+      Object.assign(two,one,{bubble:false,transformed:g.tick})
+      if(g.mode!=='jump'){
+        const f=friends[g.focus],meeting=g.mode==='meet' || g.mode==='orb'
+        const angle=meeting?Math.atan2(one.y-f.y,one.x-f.x):one.dir===1?Math.PI:0
+        const gap=meeting?105:64
+        for(const turn of [0,1,-1,2,-2,3,-3,4]){
+          const theta=angle+turn*Math.PI/4
+          const x=one.x+gap*Math.cos(theta),y=one.y+gap*Math.sin(theta)
+          if(!land(x,y,g.bridge) || solid(x,y) || Math.hypot(x-g.stone,y)<53) continue
+          if(friends.some((q,i)=>!g.caught[i] && Math.hypot(x-q.x,y-q.y)<55)) continue
+          Object.assign(two,{x,y})
+          break
+        }
       }
     }
   }
