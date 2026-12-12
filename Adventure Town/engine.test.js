@@ -141,3 +141,14 @@ test('riders move with the shelf and P2 can pop in mid-jump',()=>{
   assert.equal(p.vz,q.vz)
   assert.ok(!q.bubble)
 })
+
+test('the full retreat is clear at every approach angle',()=>{
+  const f=friends[0]
+  for(let i=0;i<360;i++){
+    const angle=i*Math.PI/180
+    for(let r=55;r<=186+f.retreat;r++){
+      const x=f.x+Math.cos(angle)*r,y=f.y+Math.sin(angle)*r
+      assert.ok(!solid(x,y) && land(x,y,0))
+    }
+  }
+})

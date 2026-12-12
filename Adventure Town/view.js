@@ -1,4 +1,4 @@
-import {islands,scenery,friends,track,trail,river} from './map.js'
+import {islands,scenery,friends,track,trail,river,ledges} from './map.js'
 import {distance,ready,rock,platforms,nearby,clamp,land} from './engine.js'
 import {sprites,walls,roof,terrain,shelf} from './landscape.js'
 import {slots} from './art.js'
@@ -9,7 +9,7 @@ const cam={x:-50,y:0,yaw:0,side:0,zoom:1,base:320}
 function camera(g){
   const p=g.players[0],f=friends[g.focus]
   const meet=g.mode==='meet'||g.mode==='orb', jump=g.mode==='jump'
-  const facing=meet?p.dir:f.x<p.x?-1:1
+  const facing=p.dir
   const angle=Math.atan2((f.y-p.y)*facing,Math.abs(f.x-p.x))
   const goal={
     x:meet?(f.x+p.x)/2:p.x+(jump?117:0),
@@ -85,6 +85,15 @@ function cottage(x,y,w){
     poly('#642e32',peak,edge,at(1.19*side,1.19,1.54),at(0,1.19,2.98))
     if(side===a) poly('#532738',edge,at(1.19*side,-1.19,1.69),at(1.19*side,-1.19,1.54),at(1.19*side,1.19,1.54))
   }
+  // A brick stack set into the camera-facing roof slope.
+  const corner=(u,v,z)=>at(a*(.54+u),-.26+v,z)
+  for(let i=0;i<5;i++){
+    const z=2.33+i*.2,t=z+.2
+    const l=corner(0,0,z),m=corner(.26,0,z),n=corner(.26,.27,z)
+    poly(i===4?'#e6a268':'#96453a',l,m,corner(.26,0,t),corner(0,0,t))
+    poly(i===4?'#ffcf85':'#c76a44',m,n,corner(.26,.27,t),corner(.26,0,t))
+  }
+  poly('#61363c',corner(0,0,3.33),corner(.26,0,3.33),corner(.26,.27,3.33),corner(0,.27,3.33))
 }
 function water(g){
   c.drawImage(valley,-50-cam.x*.052,cam.base-550,1180,630)
@@ -107,13 +116,14 @@ function groundPlane(g){
     plane(0,()=>c.drawImage(terrain[i],x-rx,y-ry))
   }
   plane(1,()=>{
+    const plank=(river[1]-river[0])/16
     for(let i=0;i<16;i++){
       if(i>=16*g.bridge && i>1 && i<14) continue
-      const x=river[0]+15*i
+      const x=river[0]+plank*i
       c.fillStyle='#5c3741'
-      c.fillRect(x,-68,15,136)
+      c.fillRect(x,-68,plank,136)
       c.fillStyle=i%2?'#c58048':'#e09f57'
-      c.fillRect(x,-65,13,130)
+      c.fillRect(x,-65,plank-2,130)
       c.fillStyle='#f6cf86'
       c.fillRect(x,-65,3,130)
     }
@@ -146,9 +156,9 @@ function creature(g,f,i){
   const feeding=g.focus===i && g.mode==='meet'
   const casting=g.focus===i && g.mode==='orb'
   const t=g.age-g.meal
-  const leap=feeding && f.window && ready(g)?55*Math.sin(Math.PI*(t-36)/78):0
+  const leap=feeding && f.window && ready(g)?55*Math.sin(Math.PI*(t-f.window[0])/(f.window[1]-f.window[0])):0
   if(!casting || g.age<21) sprite(leap?'bunLeap':f.id,f.x,f.y,leap,82,p.dir===1 && (feeding||casting)?-1:p.x<f.x?-1:1)
-  if(feeding && g.fed && t<31 || casting){
+  if((feeding && g.fed && t<31) || casting){
     const u=Math.min(1,casting?g.age/21:t/30)
     sprite(casting?'orb':'berry',p.x+(f.x-p.x)*u,p.y+(f.y-p.y)*u,
       20+45*Math.sin(Math.PI*u),casting?35+u**8*55:29)
@@ -174,7 +184,7 @@ function objects(g){
     add(x,y,()=>{
       c.save()
       const d=depth(x,y)
-      if(d>0 && (d*cam.pitch<w || cam.side>.2)) c.globalAlpha*=1-clamp(cam.side*1.5,0,1)*.97
+      if(d>0 && d<=100) c.globalAlpha*=1-cam.side*.97
       if(d>0 && d*cam.pitch<w && Math.abs(point(x,y)[0]-480)<w*.5) c.globalAlpha*=.29
       if(id==='house') cottage(x,y,w)
       else sprite(id,x,y,0,w)
@@ -187,10 +197,10 @@ function objects(g){
       const p=g.players[0]
       if(g.mode==='town' && Math.abs(p.x-x)<w*.65 && p.y<0 && p.y>-z*2-90) c.globalAlpha=.3
       stack(x,trail.y,z,w)
-      if(i===3 && !g.won) sprite('star',x,trail.y,z+18+5*Math.sin(g.tick/15),50)
+      if(i===ledges.length-1 && !g.won) sprite('star',x,trail.y,z+18+5*Math.sin(g.tick/15),50)
     })
   }
-  for(const x of [941,1159]){
+  for(const x of [river[0]+11,river[1]-11]){
     for(const y of [-67,67])add(x,y,()=>{
       for(let z=0;z<=42;z+=2)oval(...point(x,y,z),9*cam.zoom,5*cam.zoom,z===42?'#ffcf77':z%14<4?'#d69757':'#713931')
     })

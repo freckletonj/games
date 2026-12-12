@@ -1,56 +1,55 @@
-# Adding to Adventure Town
+# Extending Adventure Town
 
-Work here. Keep old/ frozen. Use functions and plain data. A new scene should
-have a tested route before spending time on paintings.
+Work here and leave old/ frozen. Keep functions and plain data. Run npm test
+before painting anything. Run npm run build to get the standalone HTML.
 
-## Layout and rules
+## One world
 
-Edit map.js. Coordinates are projected ground pixels in a 1920 × 1080 frame.
-The viewport is 960 × 540. Use project(east,south) for a 2:1 diamond grid.
-All town anchors are center feet. Scenery entries are [sprite,x,y,width].
-Give doors and paths clearance around the elliptical footprints in walk().
-Keep the main interaction away from the HUD at the top and bottom.
+Use map.js for world data. Ground x runs east, y toward the viewer and z up.
+The camera projects all three. Anchors are feet or footprint centers.
+Use the same ground coordinates for art, collision, interactions and tests.
+Never clamp movement to a viewport or swap in a different map for an encounter.
 
-For another eastbound room, copy orchard, give it an ID and connect exit.to.
-Specify a positive push count, a horizontal track running right, and a switch
-at its endpoint. Center the exit on x=1890. For a finale copy summit.
-Ledges use [centerX,topY,width,horizontalAmplitude]. jumpStart must be over
-the first surface. The star is on the final surface. The current grammar
-supports one friend per room, a switch exit or a terminal trail, and one-way
-eastward travel. Extend the rules explicitly for new puzzle types.
+Add islands by center and radii, then connect their actual walkable surfaces.
+Paths are polylines baked into terrain in landscape.js. Walk the entire line
+in both directions and check that its endpoints meet a landmark or crossing.
+Update land() and groundPlane() together for new crossings. The first puzzle
+uses one horizontal push track and one east-west bridge at y=0.
+Scenery entries are [sprite,x,y,width]. The diamond house footprint and
+tree trunks live in solid(). Keep the center of a path clear.
 
-Add species requirements in map.js. Timings are 60 Hz ticks from the last
-feeding. Change meet(), ready() and hint() together for new conditions.
-Captures replace both players' latest form. Keep P2 optional. Never gate
-progress on their position, choices or input. Avoid using draw state or
-texture dimensions to determine gameplay.
-
-Add route and failure cases in engine.test.js using step() with held dx/dy
-and one-tick buttons. Verify missing abilities, failed timing, checkpoint
-recovery, partner rejoining, and an idle P2 finish. Run npm test.
+The simulation runs at 60 Hz. step() takes held directions and one-tick
+buttons. P1 drives the camera, captures, bridge and victory. P2 may sit out
+the route or rejoin on a new press. Both players receive each new form.
+Creature records define one berry and either a retreat distance or a timing
+window. Extend ready(), meet(), creature() and cue() together for new rules.
+Preserve position on engagement and check space from every approach angle.
+Ledges use [x,topZ,width,horizontalAmplitude] along the trail y. platforms()
+drives both visuals and landing. Test misses, riding, repeat attempts,
+crossing back and the route without P2 in engine.test.js and replay.js.
 
 ## Art and review
 
-With dev packages installed run npm run draft. Inspect dist/draft.html and
-the room and trail PNGs. The gold line shows full platform travel.
-Use ground.png for a clear meadow plate and the room PNG as layout context.
-Keep trees, buildings, actors and interactive items out of the ground.
-Use valley.png for the distant side vista. Reuse the existing WebPs as style
-references for luminous storybook shading, rich green grass and warm sunlight.
+Run npm install for authoring tools. Run npm run draft and inspect dist/map.png,
+trail.png, poses.png, ground.png, valley.png and draft.html. The gold lines
+mark full platform travel. Use map.png for composition and ground.png for
+material layout. Keep paths and all moving features out of texture tiles.
 
-Declare poses in art.js and silhouettes in guides.js before painting.
-Use poses.png as the composition reference for a square 4 × 4 true-alpha
-atlas. Keep each silhouette in its own cell with gutters, facing right,
-feet centered at 94% cell height. Preserve slot order and pose identity.
-The renderer mirrors left. The ledge top sits near 31% of the cell.
-For more than 16 slots update packing and sampling together. Review alpha
-and contact points at gameplay zoom. Resize and encode accepted images as
-art/poses.webp (1024 square), art/ground.webp (16:9), art/valley.webp (16:9).
-The release builder reads only painted files. Never substitute a guide
-when a painting is missing.
+Define silhouettes and poses in art.js and guides.js. Use poses.png as the
+guide for a square 4 × 4 true-alpha sheet. Preserve slot order, right-facing
+poses, clear gutters and feet at 94% of cell height. Keep dark plum contours,
+chunky pixel clusters and warm highlights. Check each cutout against dark
+and light backgrounds. The existing painted WebPs are style references.
 
-Run node replay.js draft and npm run replay. Update the keyboard sequence
-for any new route and inspect the emitted frames. Check the standalone HTML
-in a browser when available. build.js joins modules in dependency order,
-so keep imports on one line and top-level names unique. Commit source,
-tests and accepted art together. Keep dist and node_modules out of Git.
+The release uses art/poses.webp and art/ground.webp (512 square) and
+art/valley.webp (960 × 540). Ground quadrants are grass, sand, shingles,
+plaster in reading order. landscape.js builds wall panels and horizontal
+stack layers. view.js projects those layers at their real heights, maps
+textures to cottage faces, sorts by projected depth and draws upright actors.
+The distant sky sits behind the world at every angle. Keep the pitch change
+in camera(), independent of gameplay coordinates.
+
+Run node replay.js draft and npm run replay. Inspect the emitted checkpoints
+after each run. Check a real browser when available. build.js joins modules
+in dependency order, so use one-line imports and unique top-level bindings.
+Commit source, tests and accepted art. Leave dist and node_modules out of Git.
