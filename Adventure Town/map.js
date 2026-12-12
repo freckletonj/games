@@ -33,3 +33,18 @@ export const scenery=[
   ['pine',2070,-333,232],['tree',2310,-247,171],['pine',2460,-303,225],
   ['tree',2340,377,217],['pine',2525,204,177]
 ]
+
+// Local x, depth, height of base, diameter in fractions of the tree's size.
+// The same crown clusters turn with the camera and cast a shared ground shadow.
+export const crowns={
+  tree:[[-.19,-.1,.32,.57],[.19,-.08,.29,.62],[0,.12,.29,.57],[-.06,0,.57,.61]],
+  pine:[[0,0,.24,.83],[0,0,.43,.65],[0,0,.64,.46]]
+}
+export const gardenProps=[
+  ['lamp',-143,-72,95],['lamp',130,-96,95],['lamp',875,-85,96],
+  ['lamp',1205,-91,96],['lamp',1750,-89,92],
+  ['roses',-232,-143,65],['roses',-182,-110,56],['roses',220,-143,60],
+  ['shrub',361,-190,85],['shrub',389,-179,68],['roses',410,-153,42],
+  ['roses',1295,120,56],['roses',1690,-205,62],
+  ['crystal',1810,-80,59],['crystal',1833,-72,38]
+]

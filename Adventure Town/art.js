@@ -1,7 +1,15 @@
 // Each cell has a bottom center contact. Canonical poses face right.
-export const poses = [
-  ['rose','coral'], ['roseStep','coral',26], ['sky','skyblue'], ['skyStep','skyblue',26],
-  ['bun','pink'], ['bunLeap','pink',32], ['cub','orange'], ['cubStep','orange',22]
+export const gardenSlots = [
+  'rose','roseStep','roseBack','roseCast',
+  'sky','skyStep','skyBack','skyCast',
+  'blossom','oak','fir','shrub',
+  'roses','lilies','lamp','crystal'
 ]
-export const props = ['tree','pine','berry','orb','rock','plate','flowers','star']
-export const slots = [...poses.map(p=>p[0]), ...props]
+export const slots=[
+  'bun','bunLeap','cub','cubStep',
+  'trunk','stump','berry','orb',
+  'rock','plate','flowers','star',
+  'awning','vine','mushrooms','fern'
+]
+
+export const stridePose={rose:'roseStep',sky:'skyStep',bun:'bunLeap',cub:'cubStep'}

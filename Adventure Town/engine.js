@@ -3,7 +3,7 @@ import {islands,river,scenery,friends,track,trail,ledges} from './map.js'
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 export const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y)
 export const power=p=>p.changed && friends[p.last].power
-const actor=x=>({x,y:0,z:0,dir:1,changed:false,last:null,bubble:false,walking:false})
+const actor=x=>({x,y:0,z:0,dir:1,changed:false,last:null,bubble:false,walking:false,stride:0})
 export function begin(){
   return {tick:0,age:0,mode:'town',stone:track.start,bridge:0,focus:0,
     caught:[],players:[actor(-50),{...actor(-135),y:55}]}
@@ -28,7 +28,7 @@ export function ready(g){
   const f=friends[g.focus], elapsed=g.age-g.meal
   return g.fed===f.meals && (f.window ? elapsed>=f.window[0] && elapsed<=f.window[1] : elapsed>=42 && distance(g.players[0],f)>=g.space-.01)
 }
-function meet(g,input){
+function meet(g,input,help){
   const f=friends[g.focus]
   const p=g.players[0]
   if(f.retreat && g.fed && g.age-g.meal>=30 && input.dx){
@@ -38,9 +38,10 @@ function meet(g,input){
     const x=f.x+(p.x-f.x)*next/r,y=f.y+(p.y-f.y)*next/r
     if(!solid(x,y)) Object.assign(p,{x,y})
   }
+  const willing=ready(g)
   if(input.back) mode(g,'town')
-  else if(input.orb && ready(g)) mode(g,'orb')
-  else if(input.act && (!g.fed || f.window && g.age-g.meal>=42) && !ready(g)){
+  else if((input.orb || help) && willing) mode(g,'orb')
+  else if((input.act || help) && (!g.fed || f.window && g.age-g.meal>f.window[1])){
     g.fed=Math.min(f.meals,g.fed+1)
     g.meal=g.age
   }
@@ -57,10 +58,13 @@ function jump(g,p,input){
   if(input.jump) p.buffer=7
   if(p.buffer>0 && p.grace>0){
     p.vz=power(p)==='spring'?14:8
+    p.launched=g.tick
     p.grace=p.buffer=0
   }
-  p.grace--
-  p.buffer--
+  p.grace=Math.max(0,p.grace-1)
+  p.buffer=Math.max(0,p.buffer-1)
+  // Release early to shorten a leap. A tap still clears the first shelf.
+  if(input.released && p.vz>6) p.vz*=.82
   const x=p.x+(input.dx||0)*5
   if(land(x,p.y,g.bridge) && !solid(x,p.y)) p.x=x
   const old=p.z
@@ -69,11 +73,13 @@ function jump(g,p,input){
   p.on=null
   for(const [i,[x,z,w]] of pads.entries()){
     if(old>=z && p.z<=z && Math.abs(p.x-x)<=w/2){
+      if(old>z) p.landed=g.tick
       Object.assign(p,{on:i,z,vz:0})
       break
     }
   }
   if(p.z<0){
+    if(old>0) p.landed=g.tick
     Object.assign(p,{z:0,vz:0,on:0})
   }
   if(p.z===0 && (p.x<trail.x-110 || p.x>pads.at(-1)[0]+100 || g.won)){
@@ -84,6 +90,7 @@ function jump(g,p,input){
     else p.bubble=true
   }
   if(p===g.players[0] && p.on===pads.length-1 && p.x>=pads.at(-1)[0]){
+    if(!g.won) g.wonAt=g.tick
     g.won=true
   }
 }
@@ -94,8 +101,9 @@ function walk(g,p,input){
     const next={...p,[key]:p[key]+(key==='x'?dx:dy)*speed}
     if(!land(next.x,next.y,g.bridge) || solid(next.x,next.y)) continue
     if(distance(next,rock(g))<53){
-      if(p===g.players[0] && power(p)==='push' && key==='x' && dx>0 && p.x<g.stone && Math.abs(p.y)<32 && g.stone<track.end){
+      if(p===g.players[0] && power(p)==='push' && key==='x' && dx>0 && p.x<g.stone && Math.abs(p.y)<42 && g.stone<track.end){
         g.stone=Math.min(track.end,g.stone+speed*.65)
+        p.y*=.86
         p.x=g.stone-53
       }
       continue
@@ -128,7 +136,7 @@ export function step(g,lead={},partner={}){
     g.caught[g.focus]=true
     for(const p of g.players) Object.assign(p,{last:g.focus,changed:false})
     mode(g,'town')
-  }else if(g.mode==='meet') meet(g,lead)
+  }else if(g.mode==='meet') meet(g,lead,partner.jump && !two.bubble)
   else if(g.mode==='jump' && lead.back){
     one.z=0
     two.bubble=true
@@ -138,17 +146,31 @@ export function step(g,lead={},partner={}){
     for(const [i,p] of g.players.entries()){
       const input=i?partner:lead
       if(p.bubble) continue
-      if(start==='town' && input.form && p.last!==null) p.changed=!p.changed
+      if(start==='town' && input.form && p.last!==null){
+        p.changed=!p.changed
+        p.transformed=g.tick
+      }
       if(input.dx) p.dir=Math.sign(input.dx)
-      p.walking=!!(input.dx || (start==='town' && input.dy))
+      const previous={x:p.x,y:p.y}
+      p.away=input.dy<0
       if(start==='jump') jump(g,p,input)
       else walk(g,p,input)
+      const moved=distance(p,previous)
+      p.walking=!!(moved && (input.dx || input.dy))
+      if(p.walking) p.stride+=moved
       if(g.mode!==start) break
     }
   }
   if(distance(one,two)>340 || Math.abs(one.z-two.z)>204) two.bubble=true
   if(two.bubble){
     Object.assign(two,{x:one.x-one.dir*73,y:one.y,z:one.z+62,walking:false})
-    if(partner.press) Object.assign(two,one,{bubble:false})
+    if(partner.press){
+      Object.assign(two,one,{bubble:false})
+      if(g.mode==='town'){
+        const x=one.x-one.dir*54
+        if(land(x,one.y,g.bridge) && !solid(x,one.y) && Math.hypot(x-g.stone,one.y)>53 &&
+          friends.every((f,i)=>g.caught[i] || Math.hypot(x-f.x,one.y-f.y)>55)) two.x=x
+      }
+    }
   }
 }

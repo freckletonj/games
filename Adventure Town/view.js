@@ -1,7 +1,7 @@
-import {islands,scenery,friends,track,trail,river,ledges} from './map.js'
+import {islands,scenery,friends,track,trail,river,ledges,crowns,gardenProps} from './map.js'
 import {distance,ready,rock,platforms,nearby,clamp,land} from './engine.js'
 import {sprites,walls,roof,terrain,shelf} from './landscape.js'
-import {slots} from './art.js'
+import {stridePose} from './art.js'
 
 const c=document.querySelector('canvas').getContext('2d')
 c.imageSmoothingEnabled=false
@@ -76,6 +76,9 @@ function cottage(x,y,w){
   const a=cam.cos-cam.sin>0?1:-1,b=cam.cos+cam.sin>0?1:-1
   face(walls[1],at(a,1,1.82),at(a,-1,1.82),at(a,1,0))
   face(walls[0],at(-1,b,1.82),at(1,b,1.82),at(-1,b,0))
+  if(b>0 && w>180){
+    face(sprites.awning,at(-.78,1,1.68),at(.78,1,1.68),at(-.78,1.48,.84))
+  }
   poly('#ffdd94',at(-1,b,1.8),at(1,b,1.8),at(0,b,3.05))
   oval(...at(0,b,2.13),w*.044*cam.zoom,w*.056*cam.zoom,'#65373a')
   oval(...at(0,b,2.13),w*.028*cam.zoom,w*.036*cam.zoom,'#ffc451')
@@ -110,6 +113,15 @@ function water(g){
 function groundPlane(g){
   water(g)
   for(const [i,{x,y,rx,ry}] of islands.entries()){
+    for(let j=0;j<44;j++){
+      const t=j*2.4, radius=1.08+.055*Math.cos(j)
+      const u=x+rx*radius*Math.cos(t), v=y+ry*radius*Math.sin(t)
+      if(Math.abs(v)>100 && Math.abs(u-cam.x)<620 && Math.abs(v-cam.y)<560){
+        sprite('lilies',u,v,-54+2*Math.sin(j+g.tick/43),38+j%5*6)
+      }
+    }
+  }
+  for(const [i,{x,y,rx,ry}] of islands.entries()){
     for(const [z,color,pad] of [[-38,'#9ae2cb',10],[-32,'#433947',0],[-24,'#895041',0],[-13,'#ca8748',0],[-6,'#5b8532',2]]){
       plane(z,()=>oval(x,y,rx+pad,ry+pad,color))
     }
@@ -135,21 +147,48 @@ function groundPlane(g){
     for(const [x,z,w] of platforms(g.tick).slice(1)){
       oval(x+z*.12,trail.y,w*.47,64,'#2e374347')
     }
-    for(const p of [...g.players,rock(g),...friends]){
-      if(!p.bubble && !g.caught[friends.indexOf(p)])oval(p.x,p.y,27,15,'#43304561')
+    for(const p of [rock(g),...friends.filter((f,i)=>!g.caught[i])]){
+      oval(p.x,p.y,27,15,'#43304561')
     }
   })
 }
+function burst(p,age,color){
+  if(!(age>=0 && age<28)) return
+  const t=age/28
+  for(let j=0;j<10;j++){
+    const angle=j*2.4,r=16+43*t
+    const [x,y]=point(p.x+r*Math.cos(angle),p.y+r*Math.sin(angle),p.z+12+t*(52+j*6))
+    const size=(1-t)*cam.zoom*4
+    c.fillStyle=j%2?color:'#fffdd1'
+    c.fillRect(x-size,y-size*.35,size*2,size*.7)
+    c.fillRect(x-size*.35,y-size,size*.7,size*2)
+  }
+}
 function person(g,p,i){
   if(p.bubble){
-    sprite('orb',p.x,p.y,p.z+Math.sin(g.tick/18)*5,65)
-    sprite('sky',p.x,p.y,p.z+15,34)
+    const z=p.z+Math.sin(g.tick/18)*5
+    sprite('orb',p.x,p.y,z,68)
+    sprite('sky',p.x,p.y,z+16,37)
     return
   }
   const id=p.changed?friends[p.last].id:i?'sky':'rose'
-  const moving=(g.mode==='jump' && p.on===null) || (p.walking && g.tick%18<9 && !['meet','orb'].includes(g.mode))
-  sprite(moving?slots[slots.indexOf(id)+1]:id,p.x,p.y,p.z+(moving?4:0),78,p.dir)
+  const air=g.mode==='jump' && p.on===null
+  const walk=p.walking && (g.mode==='town'||g.mode==='jump')
+  const phase=p.stride/10, hop=walk?Math.abs(Math.sin(phase))*5:0
+  let pose=air || hop>3?stridePose[id]:id
+  if(!p.changed && p.away && g.mode==='town') pose=id+'Back'
+  if(!i && g.mode==='orb') pose=id+'Cast'
+  const foot=g.mode==='jump'?Math.max(0,...platforms(g.tick)
+    .filter(([x,z,w])=>Math.abs(p.x-x)<=w/2 && z<=p.z).map(pad=>pad[1])):0
+  const radius=clamp(28-(p.z-foot)*.09,11,28)
+  oval(...point(p.x,p.y,foot),radius*cam.zoom,radius*Math.max(.17,cam.pitch)*cam.zoom,'#33213b75')
+  const settle=g.tick-p.landed
+  const scale=settle<8?1-.09*Math.sin(settle*Math.PI/8):1
+  sprite(pose,p.x,p.y,p.z+hop,(p.changed?79:92)*scale,p.dir)
   if(i && p.changed) sprite('orb',p.x,p.y,p.z+75,20)
+  burst(p,g.tick-p.transformed,'#fc84da')
+  if(g.mode==='jump') burst(p,settle,'#ffe5a1')
+  if(!i) burst(p,g.tick-g.wonAt,'#ffbd3e')
 }
 function creature(g,f,i){
   const p=g.players[0]
@@ -167,13 +206,38 @@ function creature(g,f,i){
 }
 function stack(x,y,z,w){
   shelf.forEach((layer,i)=>plane(z-6*(7-i),()=>c.drawImage(layer,x-w/2,y-95,w,190)))
+  for(const side of [-1,1]) sprite('vine',x+side*w*.22,y+91,z-w*.23,w*.56,side)
+}
+function tree(g,id,x,y,w){
+  const kind=id==='pine'?'fir':x%3===0?'oak':'blossom'
+  // Trunk and forks share a local origin with the crown layers.
+  sprite('trunk',x,y,0,w*.63)
+  const wind=Math.sin(g.tick/62+x)*2
+  const layers=crowns[id].map(([a,b,z,d])=>[x+a*w+wind*z,y+b*w,z*w,d*w])
+  layers.sort(([u,v,h],[a,b,z])=>depth(u,v)-depth(a,b)+(h-z)*cam.pitch)
+  for(const [u,v,h,d] of layers) sprite(kind,u,v,h,d,u<x?-1:1)
 }
 function objects(g){
   const list=[]
+  for(const [id,x,y,w] of gardenProps){
+    add(x,y,()=>{
+      if(id==='lamp'){
+        c.globalAlpha*=1-cam.side*.92
+        const [u,v]=point(x,y,w*.7)
+        const r=w*.5*cam.zoom
+        const light=c.createRadialGradient(u,v,0,u,v,r)
+        light.addColorStop(0,'#ffe45c98')
+        light.addColorStop(1,'#ffd35500')
+        oval(u,v,r,r,light)
+      }
+      sprite(id,x,y,0,w)
+    })
+  }
   for(const [j,[id,x,y,w]] of scenery.entries()){
     for(let n=0;n<4;n++){
       const u=x+(n-1.5)*w*.28,v=y+w*(id==='house'?.51:.19)+16*Math.sin(j+n)
-      if(land(u,v,0))add(u,v,()=>sprite('flowers',u,v,0,22+9*Math.cos(n*5+j)))
+      const plant=['fern','flowers','mushrooms','flowers'][(n+j)%4]
+      if(land(u,v,0))add(u,v,()=>sprite(plant,u,v,0,35+9*Math.cos(n*5+j)))
     }
   }
   function add(x,y,draw){
@@ -187,7 +251,7 @@ function objects(g){
       if(d>0 && d<=100) c.globalAlpha*=1-cam.side*.97
       if(d>0 && d*cam.pitch<w && Math.abs(point(x,y)[0]-480)<w*.5) c.globalAlpha*=.29
       if(id==='house') cottage(x,y,w)
-      else sprite(id,x,y,0,w)
+      else tree(g,id,x,y,w)
       c.restore()
     })
   }
@@ -227,7 +291,7 @@ function cue(g){
   }
   if(g.mode==='orb') return f.name+' joined you!'
   if(g.won) return g.mode==='jump'?'Star collected!   •   Esc to explore':'Orchard Star found!'
-  if(g.mode==='jump') return 'Space   Spring     ·     A D   Move     ·     Esc   Leave'
+  if(g.mode==='jump') return 'Hold Space to spring   ·   A D to move   ·   Esc to leave'
   const i=nearby(g)
   if(i>=0)return 'F   •   Meet '+friends[i].name
   if(!g.caught[0])return 'WASD   •   Find Bramble by the east path'
@@ -242,11 +306,22 @@ export function render(g){
   groundPlane(g)
   objects(g)
   const text=cue(g)
-  c.font='bold 17px monospace'
+  c.font='bold 17px system-ui, sans-serif'
   const w=c.measureText(text).width+42
-  c.fillStyle='#251c32ed'
-  c.fillRect(480-w/2,482,w,38)
+  c.fillStyle='#281f40ed'
+  c.strokeStyle='#f6c384'
+  c.lineWidth=2
+  c.beginPath()
+  c.roundRect(480-w/2,479,w,42,21)
+  c.fill()
+  c.stroke()
   c.fillStyle='#fff0ba'
   c.textAlign='center'
-  c.fillText(text,480,507)
+  c.fillText(text,480,506)
+  if(g.mode==='meet' && ready(g) && friends[g.focus].window){
+    const [a,b]=friends[g.focus].window
+    const half=(b-g.age+g.meal)/(b-a)*(w/2-18)
+    c.fillStyle='#6effce'
+    c.fillRect(480-half,513,2*half,3)
+  }
 }

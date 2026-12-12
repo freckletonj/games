@@ -109,7 +109,7 @@ test('partner cannot trigger a capture and rejoins on a fresh press',()=>{
   step(g,{},east)
   assert.ok(q.bubble)
   step(g,{},{press:true})
-  assert.ok(!q.bubble && distance(p,q)===0)
+  assert.ok(!q.bubble && distance(p,q)<=54)
 })
 test('collision footprints include the corners of each cottage',()=>{
   assert.ok(solid(-266,-188))

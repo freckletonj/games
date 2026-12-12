@@ -1,5 +1,5 @@
 import {islands,paths,scenery} from './map.js'
-import {slots} from './art.js'
+import {slots,gardenSlots} from './art.js'
 
 export function surface(w,h,paint){
   const canvas=document.createElement('canvas')
@@ -10,10 +10,13 @@ export function surface(w,h,paint){
   paint(ctx)
   return canvas
 }
-export const sprites=Object.fromEntries(slots.map((id,i)=>{
-  const s=atlas.width/4
-  return [id,surface(88,88,b=>b.drawImage(atlas,i%4*s,Math.floor(i/4)*s,s,s,0,0,88,88))]
-}))
+function unpack(atlas,names){
+  return Object.fromEntries(names.map((id,i)=>{
+    const s=atlas.width/4
+    return [id,surface(s,s,b=>b.drawImage(atlas,i%4*s,Math.floor(i/4)*s,s,s,0,0,s,s))]
+  }))
+}
+export const sprites={...unpack(atlas,slots),...unpack(gardenAtlas,gardenSlots)}
 const material=Array.from({length:4},(_,i)=>surface(192,192,b=>{
   const s=ground.width/2
   b.drawImage(ground,i%2*s+5,Math.floor(i/2)*s+5,s-10,s-10,0,0,192,192)
