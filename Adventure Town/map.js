@@ -48,3 +48,23 @@ export const gardenProps=[
   ['roses',1295,120,56],['roses',1690,-205,62],
   ['crystal',1810,-80,59],['crystal',1833,-72,38]
 ]
+
+// Local room coordinates. Each item has a sprite, center x, feet y and width.
+const rooms=[
+  ['Rose Cottage','#ad4061',[
+    ['hearth',-183,-105,153],['window',20,-155,116],['bed',190,-85,167],
+    ['sofa',-192,58,148],['tea',-72,18,75],['pot',229,120,76]]],
+  ['Honeybun Bakery','#b35b29',[
+    ['oven',-182,-110,152],['window',-15,-155,110],['books',184,-106,125],
+    ['counter',-142,14,171],['cake',153,46,90],['basket',204,100,66]]],
+  ['Clockwork Studio','#246674',[
+    ['clock',-201,-93,151],['bench',-20,-100,177],['window',168,-155,110],
+    ['chest',-182,89,92],['chair',100,-22,75],['bench',192,75,137]]],
+  ['Moonleaf Apothecary','#68458d',[
+    ['books',-178,-100,163],['window',0,-155,115],['books',176,-100,163],
+    ['potion',-145,49,128],['pot',-228,112,73],['sofa',164,75,153]]]
+]
+export const houses=scenery.filter(([id])=>id==='house').map(([,x,y,w],i)=>{
+  const [name,color,items]=rooms[i]
+  return {name,color,items,x,y,w,door:{x:x-w*.36,y:y+w*.36}}
+})

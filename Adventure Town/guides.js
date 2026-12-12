@@ -67,3 +67,21 @@ const grove=[...animals,
   box(18,73,164,56,'red'),box(12,50,176,43,'green'),
   oval(100,115,63,49,'tomato'),oval(100,105,78,55,'green')]
 await paint('poses',800,800,grove.map((s,i)=>`<g transform="translate(${i%4*200},${Math.floor(i/4)*200})">${s}</g>`).join(''))
+
+const strides=[0,0,0,0,15,2,15,2,26,12,26,12,0,14,23,12]
+const motion=strides.map((stride,i)=>{
+  const back=i===12||i===13, cast=i===2||i===3
+  return [-1,1].map(s=>oval(100+s*(13+stride),168-(i>=14?12:(i%2?7:0)*(s+1)/2),14,11,'sienna')).join('')+
+    oval(84,93,49,51,'#f6a939')+
+    '<polygon points="100,76 145,150 45,150" fill="#cf4275"/>'+
+    oval(100,77,44,45,'#f6a939')+
+    (back?'':oval(119,86,30,25,'bisque')+oval(131,82,4,7,'black'))+
+    (cast?oval(153,105-i*6,18,18,'skyblue'):'')+
+    '<polygon points="71,44 66,20 89,35 101,14 114,35 134,20 126,44" fill="gold"/>'
+})
+await paint('motion',800,800,motion.map((s,i)=>`<g transform="translate(${i%4*200},${Math.floor(i/4)*200})">${s}</g>`).join(''))
+const furniture=Array.from({length:16},(_,i)=>{
+  const w=i<8?152:96,h=i<4?145:i<8?87:105
+  return box(100-w/2,170-h,w,h,'#9d573e')+box(100-w/2,170-h,w,18,'#eda965')+box(100-w*.37,192-h,w*.74,h-35,'#633849')
+})
+await paint('furniture',800,800,furniture.map((s,i)=>`<g transform="translate(${i%4*200},${Math.floor(i/4)*200})">${s}</g>`).join(''))

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {begin,step,ready,land,solid,platforms,distance} from './engine.js'
-import {friends,track,trail,river} from './map.js'
+import {begin,step,ready,land,solid,platforms,distance,roomFloor,doorway} from './engine.js'
+import {friends,track,trail,river,houses} from './map.js'
 
 const east={dx:1},west={dx:-1},act={act:true},orb={orb:true},form={form:true}
 function run(g,n,input={}){
@@ -201,4 +201,92 @@ test('rejoining near the shoreline stays on dry land',()=>{
   step(g,{},{press:true})
   assert.ok(land(q.x,q.y,0))
   assert.ok(!q.bubble)
+})
+
+test('selection belongs to each player and reopening preserves the game',()=>{
+  const g=cub()
+  const x=g.players[0].x
+  step(g,{choose:true})
+  step(g,{pick:-1},{pick:1})
+  assert.deepEqual(g.outfits,[2,2])
+  step(g,{pick:1})
+  step(g,{jump:true})
+  assert.deepEqual(g.outfits,[0,2])
+  assert.equal(g.players[0].x,x)
+  assert.ok(g.caught[0])
+  assert.equal(g.mode,'town')
+})
+test('both players can sprint, jump, steer in air and land in town',()=>{
+  const g=begin()
+  for(const p of g.players)p.y=0
+  const start=g.players.map(p=>p.x)
+  const sprint={dx:1,run:true,jump:true}
+  step(g,sprint,sprint)
+  for(let i=0;i<10;i++)step(g,{...east,run:true},{...east,run:true})
+  g.players.forEach((p,i)=>{
+    assert.ok(p.z>40 && p.x-start[i]>60)
+  })
+  run(g,40)
+  assert.ok(g.players.every(p=>p.z===0 && p.vz===0))
+})
+test('both creatures can be revisited after capture and cancelling restores form',()=>{
+  const g=cub(),p=g.players[0]
+  for(const [i,f] of friends.entries()){
+    g.caught[i]=true
+    Object.assign(p,{x:f.x-92,y:f.y,changed:true})
+    step(g,act)
+    assert.equal(g.mode,'meet')
+    assert.equal(g.focus,i)
+    step(g,{back:true})
+    assert.equal(g.mode,'town')
+    assert.ok(p.changed && g.caught[i])
+    step(g,act)
+    step(g,act)
+    run(g,45)
+    if(!i)run(g,16,west)
+    step(g,orb)
+    run(g,36)
+    assert.equal(g.mode,'town')
+    assert.equal(p.last,i)
+  }
+})
+test('completed trail reopens, can be won again and retains the first victory',()=>{
+  const g=climb(),p=g.players[0]
+  g.caught[1]=true
+  for(let i=0;i<2;i++){
+    const [x,z]=platforms(g.tick).at(-1)
+    Object.assign(p,{x,z,on:3,vz:0})
+    step(g)
+    assert.ok(g.finished && g.won)
+    step(g,{back:true})
+    assert.equal(p.z,0)
+    step(g,act)
+    assert.equal(g.mode,'jump')
+    assert.ok(!g.finished && g.won)
+    step(g,{back:true})
+    Object.assign(p,trail)
+    step(g,act)
+    assert.ok(!g.finished && g.won)
+  }
+})
+test('each cottage has a reachable door, furniture collisions and two working exits',()=>{
+  for(const [i,h] of houses.entries()){
+    const g=begin(),p=g.players[0]
+    Object.assign(p,h.door)
+    Object.assign(g.players[1],{x:p.x,y:p.y+65})
+    assert.ok(land(p.x,p.y,0) && !solid(p.x,p.y))
+    assert.equal(doorway(p),i)
+    const outside=g.players.map(q=>[q.x,q.y])
+    for(const exit of [act,{back:true}]){
+      step(g,act)
+      assert.equal(g.mode,'inside')
+      assert.equal(g.room,i)
+      assert.ok(g.players.every(q=>roomFloor(i,q.x,q.y)))
+      const [,x,y]=h.items.find(([id])=>id!=='window')
+      assert.ok(!roomFloor(i,x,y))
+      step(g,exit)
+      assert.equal(g.mode,'town')
+      assert.deepEqual(g.players.map(q=>[q.x,q.y]),outside)
+    }
+  }
 })

@@ -1,5 +1,5 @@
 import {islands,paths,scenery} from './map.js'
-import {slots,gardenSlots} from './art.js'
+import {slots,gardenSlots,furnishings} from './art.js'
 
 export function surface(w,h,paint){
   const canvas=document.createElement('canvas')
@@ -16,7 +16,7 @@ function unpack(atlas,names){
     return [id,surface(s,s,b=>b.drawImage(atlas,i%4*s,Math.floor(i/4)*s,s,s,0,0,s,s))]
   }))
 }
-export const sprites={...unpack(atlas,slots),...unpack(gardenAtlas,gardenSlots)}
+export const sprites={...unpack(atlas,slots),...unpack(gardenAtlas,gardenSlots),...unpack(furnitureAtlas,furnishings)}
 const material=Array.from({length:4},(_,i)=>surface(192,192,b=>{
   const s=ground.width/2
   b.drawImage(ground,i%2*s+5,Math.floor(i/2)*s+5,s-10,s-10,0,0,192,192)
@@ -64,7 +64,30 @@ export const terrain=islands.map(({x,y,rx,ry})=>surface(2*rx,2*ry,b=>{
       b.stroke()
     }
   }
+  // Bake the projected shade and contact occlusion separately from the ground tile.
   for(const [id,u,v,w] of scenery){
+    const shade=b.createRadialGradient(u,v,4,u,v,w*.72)
+    shade.addColorStop(0,'#14213993')
+    shade.addColorStop(1,'#17333600')
+    b.fillStyle=shade
+    b.fillRect(u-w,v-w,2*w,2*w)
+    b.save()
+    b.translate(u,v)
+    b.transform(1,-.08,-.58,.48,0,0)
+    b.fillStyle='#30234556'
+    b.beginPath()
+    if(id==='house'){
+      b.moveTo(-w*.51,0)
+      b.lineTo(-w*.5,-w)
+      b.lineTo(0,-w*1.52)
+      b.lineTo(w*.55,-w)
+      b.lineTo(w*.55,0)
+      b.closePath()
+    }else{
+      b.ellipse(0,-w*.79,w*.44,w*.57,0,0,Math.PI*2)
+    }
+    b.fill()
+    b.restore()
     b.fillStyle='#224e4752'
     b.beginPath()
     b.ellipse(u+w*.13,v+w*.05,w*.46,w*.32,-.25,0,2*Math.PI)
@@ -84,3 +107,4 @@ export const shelf=['#44344b','#71464b','#9c5e46','#ba804b','#654436','#477135',
       b.fillRect(x,72,6,22)
     }
   }))
+export const actors=heroes.map(sheet=>unpack(sheet,Array.from({length:16},(_,i)=>i)))

@@ -1,9 +1,9 @@
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs'
 const draft=process.argv.includes('--draft')
-const files=['ground','poses','valley','garden']
+const files=['ground','poses','valley','garden','furniture','hero0','hero1','hero2']
 const images=files.map(name=>{
   const ext=draft?'png':'webp'
-  const file=(draft?'dist/':'art/')+name+'.'+ext
+  const file=(draft?'dist/':'art/')+(draft&&name.startsWith('hero')?'motion':name)+'.'+ext
   return 'data:image/'+ext+';base64,'+readFileSync(file).toString('base64')
 })
 // Flat ES modules with unique bindings, in dependency order.
@@ -17,7 +17,7 @@ writeFileSync('dist/'+(draft?'draft':'adventure-town')+'.html',`<!doctype html>
 canvas{width:min(100vw,177.77778vh);aspect-ratio:16/9}</style>
 <canvas width="960" height="540" aria-label="Adventure Town"></canvas>
 <script type="module">
-const [ground,atlas,valley,gardenAtlas]=await Promise.all(${JSON.stringify(images)}.map(async src=>{
+const [ground,atlas,valley,gardenAtlas,furnitureAtlas,...heroes]=await Promise.all(${JSON.stringify(images)}.map(async src=>{
  const img=new Image()
  img.src=src
  await img.decode()
