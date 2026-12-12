@@ -290,3 +290,13 @@ test('each cottage has a reachable door, furniture collisions and two working ex
     }
   }
 })
+test('a running jump can cross the block without pushing it or opening the bridge',()=>{
+  const g=begin(),p=g.players[0]
+  p.x=track.start-90
+  step(g,{dx:1,jump:true,run:true})
+  run(g,40,{dx:1,run:true})
+  assert.ok(p.x>track.start+53)
+  assert.equal(p.z,0)
+  assert.equal(g.stone,track.start)
+  assert.equal(g.bridge,0)
+})

@@ -42,17 +42,18 @@ function leave(g){
 }
 function hop(g,p,input){
   if(input.jump) p.buffer=7
-  if(p.z===0 && p.buffer>0){
+  const support=g.mode==='town' && distance(p,rock(g))<53 && p.z>=54?54:0
+  if(p.z===support && p.buffer>0){
     p.vz=power(p)==='spring'?13:input.run?11:9
     p.buffer=0
     p.launched=g.tick
   }
   if(p.buffer>0) p.buffer--
-  if(p.z===0 && !p.vz) return
+  if(p.z===support && !p.vz) return
   if(input.released && p.vz>5) p.vz*=.76
   p.vz-=.68
-  p.z=Math.max(0,p.z+p.vz)
-  if(!p.z){
+  p.z=Math.max(support,p.z+p.vz)
+  if(p.z===support){
     p.vz=0
     p.landed=g.tick
   }
@@ -151,13 +152,14 @@ function walk(g,p,input){
       continue
     }
     if(!land(next.x,next.y,g.bridge) || solid(next.x,next.y)) continue
-    if(distance(next,rock(g))<53){
+    if(p.z<54 && distance(next,rock(g))<53){
       if(p===g.players[0] && !p.z && power(p)==='push' && key==='x' && dx>0 && p.x<g.stone && Math.abs(p.y)<42 && g.stone<track.end){
         // Slide toward the centerline before applying force to the rail.
         p.y*=.86
         const contact=Math.sqrt(53**2-p.y**2)
         g.stone=Math.min(track.end,g.stone+speed*.65)
-        p.x=g.stone-contact
+        if(g.stone===track.end) g.pressedAt=g.tick
+        p.x=g.stone-contact-.001
       }
       continue
     }

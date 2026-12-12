@@ -13,7 +13,6 @@ function camera(g){
   const angle=Math.atan2((f.y-p.y)*facing,Math.abs(f.x-p.x))
   const inside=g.mode==='inside'
   const goal=inside?{x:p.x*.24,y:p.y*.2,yaw:-.21,side:0,zoom:1.19,base:319}:{
-
     x:meet?(f.x+p.x)/2:p.x+(jump?117:0),
     y:meet?(f.y+p.y)/2:p.y,
     yaw:meet?angle:jump?0:g.orbit+.13*Math.sin(p.x/261),side:meet||jump?1:0,
@@ -236,7 +235,8 @@ function person(g,p,i){
     sprite(actors[g.outfits[i]][0],p.x,p.y,z+16,37)
     return
   }
-  const air=p.z>0
+  const stood=g.mode==='town' && distance(p,rock(g))<53 && p.z>=54
+  const air=p.z>0 && !stood || p.vz!==0
   const walk=p.walking && !['meet','orb'].includes(g.mode)
   const frame=Math.floor(p.stride/(p.running?15:12))
   const hop=walk && !air?Math.abs(Math.sin(p.stride/9))*3:0
@@ -253,7 +253,7 @@ function person(g,p,i){
     pose=actors[g.outfits[i]][cell]
   }
   const foot=g.mode==='jump'?Math.max(0,...platforms(g.tick)
-    .filter(([x,z,w])=>Math.abs(p.x-x)<=w/2 && z<=p.z).map(pad=>pad[1])):0
+    .filter(([x,z,w])=>Math.abs(p.x-x)<=w/2 && z<=p.z).map(pad=>pad[1])):stood?54:0
   const radius=clamp(28-(p.z-foot)*.09,11,28)*scaleAt(p.x,p.y,foot)
   oval(...point(p.x,p.y,foot),radius,radius*Math.max(.17,cam.pitch),'#33213b75')
   const settle=g.tick-p.landed
@@ -356,7 +356,10 @@ function objects(g){
       for(let z=0;z<=42;z+=2)oval(...point(x,y,z),9*cam.zoom,5*cam.zoom,z===42?'#ffcf77':z%14<4?'#d69757':'#713931')
     })
   }
-  add(g.stone,0,()=>sprite('rock',g.stone,0,0,77))
+  add(g.stone,-54,()=>{
+    sprite('rock',g.stone,0,0,77)
+    burst({...rock(g),z:35},g.tick-g.pressedAt,'#ffe360')
+  })
   friends.forEach((f,i)=>add(f.x,f.y,()=>{
     if(g.caught[i] && g.mode==='town') sprite('orb',f.x,f.y,6+Math.sin(g.tick/16)*4,46)
     else if(!g.caught[i] || g.focus===i && ['meet','orb'].includes(g.mode)) creature(g,f,i)
@@ -387,12 +390,15 @@ function cue(g){
   const door=doorway(p)
   if(door>=0) return 'F   •   Enter '+houses[door].name
   const i=nearby(g)
-  if(i>=0)return 'F   •   '+(g.caught[i]?'Visit ':'Meet ')+friends[i].name
+  if(i>=0){
+    if(!g.caught[i])return 'F   •   Meet '+friends[i].name
+    return 'F   Visit '+friends[i].name+(p.changed?'':'     T   Become '+friends[p.last].name)
+  }
   if(g.caught[1] && onTrail(p))return 'F   •   '+(g.won?'Replay':'Take')+' the sky trail'
   if(g.won)return 'Star found!   •   Visit a cottage or a friend'
   if(!g.caught[0])return 'WASD   Walk     Shift   Run     Space   Jump     Q / E   Turn view'
   if(!p.changed)return 'T   •   Become '+friends[p.last].name
-  if(g.stone===track.end && p.x<track.end)return 'Go around the block to the bridge'
+  if(g.stone===track.end && p.x<track.end)return 'Run and jump over the block or walk around it'
   if(g.stone<track.end){
     if(p.x>g.stone-25 || Math.abs(p.y)>42) return 'Line up on the left side of the block'
     return 'Walk right to push the block onto the switch'
@@ -507,6 +513,16 @@ function interior(g){
     for(const h of [40,141])wall(x,y,u,v,h,14,'#613442')
   }
   for(const x of [-278,-95,95,264]) wall(x,-185,x+14,-185,0,154,'#7a4335')
+  // Corner shade and warm pools of light on the timber floor.
+  for(const [id,x,y,w] of room.items){
+    if(['hearth','oven','window','bench'].includes(id)){
+      const [u,v]=q(x,y,27)
+      const light=c.createRadialGradient(u,v,4,u,v,w*1.28)
+      light.addColorStop(0,'#ffd377be')
+      light.addColorStop(1,'#f2b13500')
+      oval(u,v,w*1.28,w*1.28,light)
+    }
+  }
   for(const [id,x,y,w] of room.items){
     if(id!=='window')oval(...q(x,y),w*.45,w*.12,'#3921316b')
   }
