@@ -1,165 +1,242 @@
+import {islands,scenery,friends,track,trail,river} from './map.js'
+import {distance,ready,rock,platforms,nearby,clamp,land} from './engine.js'
+import {sprites,walls,roof,terrain,shelf} from './landscape.js'
 import {slots} from './art.js'
-import {species} from './map.js'
-import {level,kind,stone,target,ready,platforms,clamp,distance} from './engine.js'
 
 const c=document.querySelector('canvas').getContext('2d')
-c.scale(1.6,1.6)
-const previous=document.createElement('canvas')
-previous.width=1536
-previous.height=864
-let lastMode='town'
-const ink='#153847', cream='#fffbe5', honey='#ffe390'
-function pill(text,x,y,size=16,bg=ink,color=cream){
-  c.font='bold '+size+'px system-ui'
-  c.textAlign='center'
-  const w=c.measureText(text).width+size*1.65
-  c.fillStyle=bg
-  c.beginPath()
-  c.roundRect(x-w/2,y-size,w,2*size,size)
-  c.fill()
-  c.fillStyle=color
-  c.fillText(text,x,y+size*.34)
+c.imageSmoothingEnabled=false
+const cam={x:-50,y:0,yaw:0,side:0,zoom:1,base:320}
+function camera(g){
+  const p=g.players[0],f=friends[g.focus]
+  const meet=g.mode==='meet'||g.mode==='orb', jump=g.mode==='jump'
+  const facing=meet?p.dir:f.x<p.x?-1:1
+  const angle=Math.atan2((f.y-p.y)*facing,Math.abs(f.x-p.x))
+  const goal={
+    x:meet?(f.x+p.x)/2:p.x+(jump?117:0),
+    y:meet?(f.y+p.y)/2:p.y,
+    yaw:meet?angle:0,side:meet||jump?1:0,
+    zoom:meet?2.12:jump?1.13:1,
+    base:meet?363:jump?423+p.z*.29:323
+  }
+  const ease=1-Math.exp(-Math.max(1,g.tick-(cam.tick||0))*.13)
+  for(const key in goal) cam[key]+=(goal[key]-cam[key])*ease
+  cam.tick=g.tick
+  cam.sin=Math.sin(cam.yaw)
+  cam.cos=Math.cos(cam.yaw)
+  cam.pitch=.56-.445*cam.side
+  cam.height=Math.sqrt(1-cam.pitch**2)
 }
-function sprite(id,x,y,w,dir=1,h=w){
-  const i=slots.indexOf(id), cell=atlas.width/4
+function depth(x,y){
+  return (y-cam.y)*cam.cos-(x-cam.x)*cam.sin
+}
+function point(x,y,z=0){
+  return [480+((x-cam.x)*cam.cos+(y-cam.y)*cam.sin)*cam.zoom,
+    cam.base+(depth(x,y)*cam.pitch-z*cam.height)*cam.zoom]
+}
+function plane(z,draw){
   c.save()
-  c.translate(x,y)
-  c.scale(dir,1)
-  c.drawImage(atlas,i%4*cell,Math.floor(i/4)*cell,cell,cell,-w/2,-h*.94,w,h)
+  const a=cam.cos*cam.zoom,b=cam.sin*cam.zoom
+  c.transform(a,-b*cam.pitch,b,a*cam.pitch,...point(0,0,z))
+  draw()
   c.restore()
 }
-function shadow(x,y,w){
-  c.fillStyle='#18383250'
+function sprite(id,x,y,z,w,dir=1){
+  c.save()
+  c.translate(...point(x,y,z))
+  c.scale(dir*cam.zoom,cam.zoom)
+  c.drawImage(sprites[id],-w/2,-w*.94,w,w)
+  c.restore()
+}
+function oval(x,y,w,h,color){
+  c.fillStyle=color
   c.beginPath()
-  c.ellipse(x,y,w*.34,w*.105,0,0,Math.PI*2)
+  c.ellipse(x,y,w,h,0,0,2*Math.PI)
   c.fill()
 }
-function player(g,i){
-  const p=g.players[i], body=p.changed?p.last:['rose','sky'][i]
-  const moving=g.mode!=='won' && ((p.walking && g.tick%18<9) || (g.mode==='jump' && p.on===null))
-  const stride=p.changed?species[body].stride:body+'Step'
-  const pose=moving?stride:body
+function poly(color,...vertices){
+  c.fillStyle=color
+  c.beginPath()
+  for(const v of vertices)c.lineTo(...v)
+  c.closePath()
+  c.fill()
+  c.strokeStyle='#512d37'
+  c.lineWidth=2
+  c.stroke()
+}
+// Map a texture to the parallelogram formed by three projected corners.
+function face(img,[x,y],[u,v],[a,b]){
+  c.save()
+  c.transform(u-x,v-y,a-x,b-y,x,y)
+  c.drawImage(img,0,0,1,1)
+  c.restore()
+}
+function cottage(x,y,w){
+  const r=w*.26
+  const at=(u,v,z)=>point(x+(u-v)*r,y+(u+v)*r,z*r)
+  const a=cam.cos-cam.sin>0?1:-1,b=cam.cos+cam.sin>0?1:-1
+  face(walls[1],at(a,1,1.82),at(a,-1,1.82),at(a,1,0))
+  face(walls[0],at(-1,b,1.82),at(1,b,1.82),at(-1,b,0))
+  poly('#ffdd94',at(-1,b,1.8),at(1,b,1.8),at(0,b,3.05))
+  oval(...at(0,b,2.13),w*.044*cam.zoom,w*.056*cam.zoom,'#65373a')
+  oval(...at(0,b,2.13),w*.028*cam.zoom,w*.036*cam.zoom,'#ffc451')
+  for(const side of [-a,a]){
+    const peak=at(0,1.19,3.13), edge=at(1.19*side,1.19,1.69)
+    face(roof,peak,at(0,-1.19,3.13),edge)
+    poly('#642e32',peak,edge,at(1.19*side,1.19,1.54),at(0,1.19,2.98))
+    if(side===a) poly('#532738',edge,at(1.19*side,-1.19,1.69),at(1.19*side,-1.19,1.54),at(1.19*side,1.19,1.54))
+  }
+}
+function water(g){
+  c.drawImage(valley,-50-cam.x*.052,cam.base-550,1180,630)
+  const horizon=Math.max(0,cam.base-900*cam.pitch*cam.zoom)
+  c.fillStyle='#369da4'
+  c.fillRect(0,horizon,960,540)
+  for(let i=0;i<130;i++){
+    const y=(i*151+cam.y*.15)%540
+    if(y<horizon) continue
+    c.fillStyle=i%2?'#8fd7c7':'#268997'
+    c.fillRect((i*291+1900-cam.x*.55+6*Math.sin(g.tick/42+i))%970,y,8+i%24,2)
+  }
+}
+function groundPlane(g){
+  water(g)
+  for(const [i,{x,y,rx,ry}] of islands.entries()){
+    for(const [z,color,pad] of [[-38,'#9ae2cb',10],[-32,'#433947',0],[-24,'#895041',0],[-13,'#ca8748',0],[-6,'#5b8532',2]]){
+      plane(z,()=>oval(x,y,rx+pad,ry+pad,color))
+    }
+    plane(0,()=>c.drawImage(terrain[i],x-rx,y-ry))
+  }
+  plane(1,()=>{
+    for(let i=0;i<16;i++){
+      if(i>=16*g.bridge && i>1 && i<14) continue
+      const x=river[0]+15*i
+      c.fillStyle='#5c3741'
+      c.fillRect(x,-68,15,136)
+      c.fillStyle=i%2?'#c58048':'#e09f57'
+      c.fillRect(x,-65,13,130)
+      c.fillStyle='#f6cf86'
+      c.fillRect(x,-65,3,130)
+    }
+    for(let i=track.start;i<track.end;i+=24){
+      c.fillStyle='#855340'
+      c.fillRect(i,-6,11,12)
+    }
+    c.drawImage(sprites.plate,track.end-51,-51,102,102)
+    for(const [x,z,w] of platforms(g.tick).slice(1)){
+      oval(x+z*.12,trail.y,w*.47,64,'#2e374347')
+    }
+    for(const p of [...g.players,rock(g),...friends]){
+      if(!p.bubble && !g.caught[friends.indexOf(p)])oval(p.x,p.y,27,15,'#43304561')
+    }
+  })
+}
+function person(g,p,i){
   if(p.bubble){
-    sprite('orb',p.x,p.y,73)
-    sprite(body,p.x,p.y-16,38)
+    sprite('orb',p.x,p.y,p.z+Math.sin(g.tick/18)*5,65)
+    sprite('sky',p.x,p.y,p.z+15,34)
     return
   }
-  if(g.mode==='town' || p.on!==null) shadow(p.x,p.y,79)
-  sprite(pose,p.x,p.y-(moving?3:0),82,p.dir)
-  pill('P'+(i+1),p.x,p.y-91,11,i?'#236aa0':'#b43d3d')
+  const id=p.changed?friends[p.last].id:i?'sky':'rose'
+  const moving=(g.mode==='jump' && p.on===null) || (p.walking && g.tick%18<9 && !['meet','orb'].includes(g.mode))
+  sprite(moving?slots[slots.indexOf(id)+1]:id,p.x,p.y,p.z+(moving?4:0),78,p.dir)
+  if(i && p.changed) sprite('orb',p.x,p.y,p.z+75,20)
 }
-function town(g){
-  const p=g.players[0], f=level(g)
-  const x=clamp(p.x-480,0,960), y=clamp(p.y-285,0,540)
-  c.save()
-  c.translate(-x,-y)
-  c.drawImage(ground,0,0,1920,1080)
-  const things=[...f.scenery]
-  if(f.stone){
-    sprite('plate',...f.switch,100)
-    things.push(['rock',...stone(g),90])
+function creature(g,f,i){
+  const p=g.players[0]
+  const feeding=g.focus===i && g.mode==='meet'
+  const casting=g.focus===i && g.mode==='orb'
+  const t=g.age-g.meal
+  const leap=feeding && f.window && ready(g)?55*Math.sin(Math.PI*(t-36)/78):0
+  if(!casting || g.age<21) sprite(leap?'bunLeap':f.id,f.x,f.y,leap,82,p.dir===1 && (feeding||casting)?-1:p.x<f.x?-1:1)
+  if(feeding && g.fed && t<31 || casting){
+    const u=Math.min(1,casting?g.age/21:t/30)
+    sprite(casting?'orb':'berry',p.x+(f.x-p.x)*u,p.y+(f.y-p.y)*u,
+      20+45*Math.sin(Math.PI*u),casting?35+u**8*55:29)
   }
-  if(!g.caught) things.push([kind(g),...f.friend.slice(1),92])
-  else if(f.trail || g.pushes===f.pushes) things.push(['star',...target(g),68])
-  g.players.forEach((q,i)=>things.push([i,q.x,q.y]))
-  for(const [id,a,b,w] of things.sort((u,v)=>u[2]-v[2])){
-    if(typeof id==='number'){player(g,id);continue}
-    const tall=id==='tree'||id==='house'
+  if(feeding && ready(g)) sprite('star',f.x,f.y,leap+82,26)
+}
+function stack(x,y,z,w){
+  shelf.forEach((layer,i)=>plane(z-6*(7-i),()=>c.drawImage(layer,x-w/2,y-95,w,190)))
+}
+function objects(g){
+  const list=[]
+  for(const [j,[id,x,y,w]] of scenery.entries()){
+    for(let n=0;n<4;n++){
+      const u=x+(n-1.5)*w*.28,v=y+w*(id==='house'?.51:.19)+16*Math.sin(j+n)
+      if(land(u,v,0))add(u,v,()=>sprite('flowers',u,v,0,22+9*Math.cos(n*5+j)))
+    }
+  }
+  function add(x,y,draw){
+    const [u]=point(x,y)
+    if(u>-280 && u<1240) list.push([depth(x,y),draw])
+  }
+  for(const [id,x,y,w] of scenery){
+    add(x,y,()=>{
+      c.save()
+      const d=depth(x,y)
+      if(d>0 && (d*cam.pitch<w || cam.side>.2)) c.globalAlpha*=1-clamp(cam.side*1.5,0,1)*.97
+      if(d>0 && d*cam.pitch<w && Math.abs(point(x,y)[0]-480)<w*.5) c.globalAlpha*=.29
+      if(id==='house') cottage(x,y,w)
+      else sprite(id,x,y,0,w)
+      c.restore()
+    })
+  }
+  for(const [i,[x,z,w]] of platforms(g.tick).entries()){
+    if(i===0) continue
+    add(x,trail.y-3,()=>{
+      const p=g.players[0]
+      if(g.mode==='town' && Math.abs(p.x-x)<w*.65 && p.y<0 && p.y>-z*2-90) c.globalAlpha=.3
+      stack(x,trail.y,z,w)
+      if(i===3 && !g.won) sprite('star',x,trail.y,z+18+5*Math.sin(g.tick/15),50)
+    })
+  }
+  for(const x of [941,1159]){
+    for(const y of [-67,67])add(x,y,()=>{
+      for(let z=0;z<=42;z+=2)oval(...point(x,y,z),9*cam.zoom,5*cam.zoom,z===42?'#ffcf77':z%14<4?'#d69757':'#713931')
+    })
+  }
+  add(g.stone,0,()=>sprite('rock',g.stone,0,0,77))
+  friends.forEach((f,i)=>{if(!g.caught[i])add(f.x,f.y,()=>creature(g,f,i))})
+  g.players.forEach((p,i)=>add(p.x,p.y,()=>person(g,p,i)))
+  list.sort((a,b)=>a[0]-b[0])
+  for(const [d,draw] of list){
     c.save()
-    if(tall && b>p.y && b-p.y<w && Math.abs(a-p.x)<w*.48) c.globalAlpha=.46
-    shadow(a,b,w)
-    // Shift the crown with the camera while keeping the base planted.
-    if(tall) c.transform(1,0,(a-x-480)*.00012,1,-b*(a-x-480)*.00012,0)
-    sprite(id,a,b,w,id===kind(g)?-1:1)
+    if(d>100) c.globalAlpha*=1-.96*cam.side
+    if(d<-160 && cam.side>.5) c.filter='blur(3px)'
+    draw()
     c.restore()
   }
-  c.restore()
-  const [a,b]=target(g)
-  const dx=a-x,dy=b-y-119
-  const off=dx>920||dx<40||dy>440||dy<80
-  const arrow=Math.abs(a-p.x)>Math.abs(b-p.y)*1.6?(a>p.x?'→':'←'):(b>p.y?'↓':'↑')
-  if(!off && Math.abs(dx-(p.x-x))<50 && Math.abs(dy-(p.y-y-91))<48) return
-  pill(off?arrow:'▼',clamp(dx,40,920),clamp(dy,82,435)+4*Math.sin(g.tick/12),16,honey,ink)
 }
-function encounter(g){
-  const t=g.age-g.meal, flight=g.mode==='orb'
-  const leap=kind(g)==='bun' && ready(g)
-  sprite('ledge',480,617,790,1,402)
-  shadow(305,388,194)
-  shadow(649,388,185)
-  sprite('rose',305,388,207)
-  const arc=leap?60*Math.sin((t-35)*Math.PI/90):0
-  if(!flight || g.age<22) sprite(leap?'bunLeap':kind(g),649,388-arc,185,-1)
-  if(g.fed && t<30){
-    const u=t/30
-    sprite('berry',365+225*u,317-92*Math.sin(Math.PI*u),54)
-  }
-  if(flight){
-    const u=Math.min(1,g.age/22)
-    sprite('orb',360+289*u,340-105*Math.sin(u*Math.PI),72+u**6*94)
-  }
-  pill(species[kind(g)].name+'   •   '+g.fed+' / '+species[kind(g)].treats,645,101,16)
-}
-function hint(g){
-  const p=g.players[0], f=level(g)
-  const close=distance(p,target(g))<=145
-  if(g.mode==='won') return 'Orchard Star found!    •    Refresh to play again'
-  if(g.mode==='jump') return p.changed?'A D   Move      Space   Spring from the edge to the star':'T   Become Bloomtail to spring higher'
-  if(g.mode==='orb') return 'A new friend!'
+function cue(g){
+  const p=g.players[0],f=friends[g.focus]
   if(g.mode==='meet'){
-    if(ready(g)) return 'G    Cast the friendship orb now!'
-    if(g.fed && g.age-g.meal<30) return 'Crunch, crunch…'
-    return kind(g)==='cub'?'F    Offer two berries, one at a time':'F    Give a berry, then G during the leap'
+    if(ready(g)) return 'G   •   Cast your orb!'
+    if(g.fed && g.age-g.meal<42) return 'Crunch…'
+    if(g.fed && f.retreat) return (p.dir===1?'A':'D')+'   •   Step back to give Bramble space'
+    return f.window?'F   •   Feed Pip, then catch the leap':'F   •   Offer Bramble a berry'
   }
-  if(!g.caught) return (close?'F    Meet ':'W A S D    Find ')+species[kind(g)].name
-  if(g.pushes===f.pushes) return 'Walk around the stone and follow the star east'
-  if(!p.changed) return 'T    Transform into '+species[p.last].name
-  if(f.trail) return close?'F    Start the sky trail':'Follow the star to the sky trail'
-  if(!close || p.x>=stone(g)[0]) return 'Move to the left side of the stone'
-  return 'F    Push onto the gold switch    '+g.pushes+' / '+f.pushes
+  if(g.mode==='orb') return f.name+' joined you!'
+  if(g.won) return g.mode==='jump'?'Star collected!   •   Esc to explore':'Orchard Star found!'
+  if(g.mode==='jump') return 'Space   Spring     ·     A D   Move     ·     Esc   Leave'
+  const i=nearby(g)
+  if(i>=0)return 'F   •   Meet '+friends[i].name
+  if(!g.caught[0])return 'WASD   •   Find Bramble by the east path'
+  if(!p.changed)return 'T   •   Become '+friends[p.last].name
+  if(g.stone===track.end && p.x<track.end)return 'Go around the block to the bridge'
+  if(g.stone<track.end)return 'Push the block east by walking into it'
+  if(!g.caught[1])return 'Cross the bridge to find Pip'
+  return distance(p,trail)<85?'F   •   Take the sky trail':'Follow the path east to the sky trail'
 }
 export function render(g){
-  if(lastMode==='town' && g.mode!=='town'){
-    previous.getContext('2d').drawImage(c.canvas,0,0)
-  }
-  lastMode=g.mode
-  const side=g.mode!=='town'
-  const zoom=['meet','jump'].includes(g.mode)?clamp(g.age/30,0,1):1
-  c.save()
-  if(!side) town(g)
-  else {
-    // Dolly into the previous town frame while the valley comes into focus.
-    if(zoom<1){
-      c.save()
-      c.translate(480,270)
-      c.scale(1+zoom,1+zoom)
-      c.drawImage(previous,-480,-270,960,540)
-      c.restore()
-    }
-    c.save()
-    c.globalAlpha=zoom
-    c.filter='blur(5px)'
-    c.drawImage(valley,-16-g.players[0].x*.04,-30,1040,600)
-    c.restore()
-    c.globalAlpha=zoom
-    c.translate(480,270)
-    c.scale(.65+.35*zoom,.65+.35*zoom)
-    c.translate(-480,-270)
-    if(g.mode==='meet'||g.mode==='orb') encounter(g)
-    else {
-      const pads=platforms(g)
-      const pan=clamp(g.players[0].x*1.24-410,0,230)
-      c.translate(-pan,0)
-      c.scale(1.24,1.08)
-      for(const [x,y,w] of pads) sprite('ledge',x,y+w*.63,w)
-      if(g.mode!=='won') sprite('star',pads.at(-1)[0],pads.at(-1)[1]-20,71)
-      else sprite('star',g.players[0].x,g.players[0].y-102,60)
-      player(g,1)
-      player(g,0)
-    }
-  }
-  c.restore()
-  pill(level(g).title,116,37,19)
-  pill(g.mode==='meet'?'Esc    Leave':g.players[1].bubble?'P2    Tap an arrow to join':'P2    Arrows   ·   Enter   ·   R Shift',792,37,15)
-  pill(hint(g),480,499,19,ready(g)&&g.mode==='meet'?honey:ink,ready(g)&&g.mode==='meet'?ink:cream)
+  camera(g)
+  groundPlane(g)
+  objects(g)
+  const text=cue(g)
+  c.font='bold 17px monospace'
+  const w=c.measureText(text).width+42
+  c.fillStyle='#251c32ed'
+  c.fillRect(480-w/2,482,w,38)
+  c.fillStyle='#fff0ba'
+  c.textAlign='center'
+  c.fillText(text,480,507)
 }

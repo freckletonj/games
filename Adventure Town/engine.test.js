@@ -1,154 +1,143 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {begin,step,ready,stone,platforms} from './engine.js'
+import {begin,step,ready,land,solid,platforms,distance} from './engine.js'
+import {friends,track,trail,river} from './map.js'
 
-function run(g,count,input={}){
-  for(let i=0;i<count;i++) step(g,input)
+const east={dx:1},west={dx:-1},act={act:true},orb={orb:true},form={form:true}
+function run(g,n,input={}){
+  for(let i=0;i<n;i++)step(g,input)
 }
-const right={dx:1}, act={act:true}, orb={orb:true}, form={form:true}
-function befriend(g){
+function cub(){
+  const g=begin()
+  run(g,32,east)
   step(g,act)
+  step(g,act)
+  run(g,46)
+  run(g,16,west)
+  step(g,orb)
+  run(g,36)
+  return g
+}
+function bridge(){
+  const g=cub()
+  step(g,form)
+  run(g,250,east)
+  run(g,20,{dy:-1})
+  run(g,46,east)
+  run(g,20,{dy:1})
+  return g
+}
+test('entering and leaving an encounter keeps ground coordinates from every approach',()=>{
+  for(const [x,y] of [[100,0],[210,135],[210,-135],[341,0]]){
+    const g=begin(),p=g.players[0]
+    Object.assign(p,{x,y})
+    step(g,act)
+    assert.equal(g.mode,'meet')
+    assert.deepEqual([p.x,p.y],[x,y])
+    step(g,{back:true})
+    assert.deepEqual([p.x,p.y],[x,y])
+  }
+})
+test('Bramble needs space, including when approached from the east',()=>{
+  const g=begin(),p=g.players[0]
+  p.x=324
+  step(g,act)
+  step(g,act)
+  run(g,90)
+  step(g,orb)
+  assert.equal(g.mode,'meet')
+  run(g,16,east)
+  assert.ok(ready(g))
+  step(g,orb)
+  run(g,36)
+  assert.equal(p.last,0)
+})
+test('Pip has a repeatable capture window and replaces the previous power',()=>{
+  const g=bridge()
+  run(g,135,east)
+  step(g,act)
+  step(g,act)
+  run(g,115)
+  step(g,orb)
   assert.equal(g.mode,'meet')
   step(g,act)
-  run(g,40)
-  if(g.room==='orchard'){
-    assert.ok(!ready(g))
-    step(g,act)
-    run(g,30)
-  }
+  run(g,42)
   step(g,orb)
-  assert.equal(g.mode,'orb')
-  run(g,38)
+  run(g,36)
+  assert.equal(g.players[0].last,1)
+})
+test('wet channel blocks walkers until the whole bridge spans it',()=>{
+  for(const progress of [0,.5,.99,1]){
+    for(let x=river[0];x<=river[1];x+=4){
+      if(x===1050 || progress===1) assert.equal(land(x,0,progress),progress===1)
+    }
+    assert.equal(land(1050,70,progress),false)
+  }
+})
+test('pushing needs the form and sustained movement, no button teleport',()=>{
+  const g=cub()
+  run(g,150,east)
+  step(g,act)
+  assert.equal(g.stone,track.start)
   step(g,form)
-}
-function trail(){
-  const g=begin('summit')
-  run(g,85,right)
-  befriend(g)
-  run(g,82,right)
+  step(g,east)
+  assert.ok(g.stone>track.start && g.stone<track.start+4)
+  run(g,150,east)
+  assert.equal(g.stone,track.end)
+  assert.equal(g.bridge,1)
+})
+test('crossing and backtracking retain the same player, solved puzzle and form',()=>{
+  const g=bridge(),p=g.players[0]
+  for(const dir of [east,west]){
+    for(let i=0;i<130;i++){
+      const x=p.x
+      step(g,dir)
+      assert.equal(p.x-x,dir.dx*4)
+    }
+  }
+  assert.equal(p,g.players[0])
+  assert.equal(g.bridge,1)
+  assert.ok(p.changed && g.caught[0])
+})
+test('partner cannot trigger a capture and rejoins on a fresh press',()=>{
+  const g=begin()
+  run(g,40,east)
+  step(g,{},act)
+  assert.equal(g.mode,'town')
+  run(g,120,{dy:1})
+  const [p,q]=g.players
+  step(g,{},east)
+  assert.ok(q.bubble)
+  step(g,{},{press:true})
+  assert.ok(!q.bubble && distance(p,q)===0)
+})
+test('collision footprints include the corners of each cottage',()=>{
+  assert.ok(solid(-266,-188))
+  assert.ok(!solid(-166,-188))
+})
+function climb(){
+  const g=begin()
+  Object.assign(g.players[0],trail,{last:1,changed:true})
   step(g,act)
   return g
 }
-test('complete route using only P1 controls',()=>{
-  const g=begin()
-  run(g,44,right)
-  befriend(g)
-  run(g,70,right)
-  for(let i=0;i<3;i++){
-    step(g,act)
-    run(g,13,right)
-  }
-  assert.deepEqual(stone(g),[1344,540])
-  run(g,40,{dy:1})
-  run(g,65,right)
-  run(g,40,{dy:-1})
-  while(g.room==='orchard' && g.tick<700) step(g,right)
-  assert.equal(g.room,'summit')
-  run(g,85,right)
-  befriend(g)
-  assert.equal(g.players[0].last,'bun')
-  run(g,82,right)
-  step(g,act)
+test('missed jumps keep the ground playable in side view',()=>{
+  const g=climb()
+  step(g,{jump:true})
+  run(g,50)
   assert.equal(g.mode,'jump')
-  run(g,24,right)
-  step(g,{jump:true,dx:1})
-  run(g,36,right)
-  assert.equal(g.players[0].on,1)
-  run(g,13,right)
-  step(g,{jump:true,dx:1})
-  run(g,50,right)
-  assert.equal(g.mode,'won')
-})
-test('late orb misses and another berry resets the window',()=>{
-  const g=begin('summit')
-  run(g,85,right)
-  step(g,act)
-  step(g,act)
-  run(g,126)
-  step(g,orb)
-  assert.equal(g.mode,'meet')
-  step(g,act)
-  run(g,35)
-  assert.ok(ready(g))
-  step(g,{back:true})
-  assert.equal(g.fed,0)
-})
-test('cannot bypass switch by walking to boundary or pushing as explorer',()=>{
-  const g=begin()
-  run(g,44,right)
-  befriend(g)
-  step(g,form)
-  run(g,100,right)
-  step(g,act)
-  assert.equal(g.pushes,0)
-  run(g,40,{dy:1})
-  run(g,200,right)
-  run(g,40,{dy:-1})
-  assert.equal(g.players[0].x,1890)
-  assert.equal(g.room,'orchard')
-})
-test('only a fresh P2 press rejoins and partner cannot trigger encounters',()=>{
-  const g=begin()
-  run(g,90,right)
-  const [p,q]=g.players
-  step(g,{},right)
-  assert.ok(q.bubble)
-  step(g,{},{press:true,act:true})
-  assert.ok(!q.bubble)
-  assert.equal(q.x,p.x)
-  step(g,{},{act:true})
+  assert.equal(g.players[0].z,0)
+  run(g,30,west)
   assert.equal(g.mode,'town')
 })
-test('moving surface carries rider, failed jumps restart without losing form',()=>{
-  const g=trail()
-  const p=g.players[0]
-  Object.assign(p,{x:415,y:292,on:1})
-  run(g,60)
-  assert.equal(p.x,platforms(g)[1][0])
-  run(g,30,right)
-  run(g,55)
-  assert.equal(p.on,0)
-  assert.ok(p.changed)
-})
-test('ordinary jump cannot reach first gap',()=>{
-  const g=trail()
-  step(g,form)
-  run(g,25,right)
-  step(g,{jump:true})
-  run(g,30,right)
-  assert.notEqual(g.players[0].on,1)
-  run(g,60)
-  assert.equal(g.players[0].on,0)
-})
-test('P2 can rejoin in midair and cannot win for P1',()=>{
-  const g=trail()
-  step(g,{jump:true})
-  step(g,right,{press:true})
-  const [p,q]=g.players
-  assert.equal(q.bubble,false)
-  assert.equal(q.vy,p.vy)
-  assert.equal(q.on,null)
-  Object.assign(q,{x:730,y:218,vy:0,on:2})
-  step(g)
-  assert.equal(g.mode,'jump')
-})
-test('rapid taps cannot replace the second berry or an orb',()=>{
-  const g=begin()
-  run(g,44,right)
-  step(g,act)
-  step(g,orb)
-  assert.equal(g.mode,'meet')
-  step(g,act)
-  step(g,act)
-  run(g,100)
-  step(g,orb)
-  assert.equal(g.fed,1)
-  assert.equal(g.mode,'meet')
-})
-test('tree footprint stops a walker even when art is absent',()=>{
-  const g=begin()
-  const p=g.players[0]
-  Object.assign(p,{x:740,y:460})
-  run(g,90,{dy:-1})
-  assert.ok(p.y>340 && p.y<350)
+test('riders move with the shelf and P2 can pop in mid-jump',()=>{
+  const g=climb(),[p,q]=g.players
+  const [x,z]=platforms(g.tick)[1]
+  Object.assign(p,{x,z,on:1})
+  run(g,44)
+  assert.equal(p.x,platforms(g.tick)[1][0])
+  step(g,{jump:true},{press:true})
+  assert.equal(p.z,q.z)
+  assert.equal(p.vz,q.vz)
+  assert.ok(!q.bubble)
 })

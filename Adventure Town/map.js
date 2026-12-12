@@ -1,31 +1,35 @@
-// Projected ground pixels. One tile east is (+64,+32), south is (-64,+32).
-export const project = (east, south) => [960+64*(east-south),540+32*(east+south)]
-export const species = {
-  cub: {name:'Honeycub', treats:2, power:'push', stride:'cubStep'},
-  bun: {name:'Bloomtail', treats:1, power:'spring', stride:'bunLeap', window:[35,125]}
-}
-export const frames = {
-  orchard: {
-    title:'Applecross', start:[570,540], friend:['cub',...project(-1,1)],
-    stone:[1152,540], switch:[1344,540], pushes:3,
-    exit:{to:'summit', at:[1890,540], radius:100},
-    scenery:[
-      ['house',485,380,300],['house',1060,330,240],['tree',740,340,210],
-      ['tree',240,620,245],['tree',450,850,265],['tree',864,920,245],
-      ['house',1450,400,280],['tree',1670,340,190],['tree',1570,840,265],
-      ['tree',80,300,185],['tree',1820,930,210],['tree',1170,845,170]
-    ]
-  },
-  summit: {
-    title:'Clover Heights', start:[130,540], friend:['bun',...project(-3,3)],
-    trail:[960,540], jumpStart:110,
-    // Platform center, surface y, width, horizontal travel amplitude.
-    ledges:[[135,400,245,0],[415,292,170,54],[715,218,235,0]],
-    scenery:[
-      ['tree',270,370,275],['tree',445,310,190],['tree',650,410,210],
-      ['tree',165,845,250],['tree',585,890,295],['tree',985,840,210],
-      ['tree',1160,355,245],['tree',1490,670,310],['tree',1765,320,225],
-      ['tree',1370,910,240],['tree',865,285,175]
-    ]
-  }
-}
+// Ground coordinates in world units, positive y toward the viewer, z up.
+export const islands = [
+  {name:'Cider Quay',x:230,y:0,rx:740,ry:660},
+  {name:'Bellflower Hill',x:1940,y:0,rx:810,ry:650}
+]
+export const river=[930,1170]
+export const friends=[
+  {id:'cub',name:'Bramble',x:210,y:0,meals:1,power:'push',retreat:48},
+  {id:'bun',name:'Pip',x:1530,y:0,meals:1,power:'spring',window:[36,114]}
+]
+export const track={start:540,end:760,y:0}
+export const trail={x:1810,y:0}
+// Center x, surface height, width, horizontal oscillation
+export const ledges=[[1810,0,180,0],[2030,88,134,46],[2260,170,152,0],[2490,228,170,0]]
+export const paths=[
+  [[-245,-245],[0,0],[238,238],[490,238],[786,-74]],
+  [[238,238],[-215,238],[-246,210],[0,0],[268,-268]],
+  [[0,0],[370,0],[520,-74],[786,-74],[908,0],[959,0]],
+  [[1143,0],[1450,0],[1810,0]],
+  [[1300,-120],[1420,0],[1680,260],[1810,130],[1810,0]],
+  [[1430,0],[1740,-310]]
+]
+// Houses face the southwest or southeast path. All props share the ground plane.
+export const scenery=[
+  ['house',-266,-288,215],['house',270,-325,250],['house',577,-233,166],
+  ['tree',-84,-300,174],['pine',80,-380,214],['tree',417,-308,168],
+  ['tree',-385,-66,177],['pine',-387,128,176],['tree',-225,330,202],
+  ['tree',46,418,194],['pine',110,463,176],['tree',357,344,202],
+  ['pine',530,283,206],['tree',694,316,175],['tree',763,-225,160],
+  ['pine',1290,-241,194],['tree',1440,-358,195],['house',1760,-356,222],
+  ['pine',1560,-386,178],['tree',1260,243,201],['tree',1410,337,226],
+  ['pine',1638,372,213],['tree',1890,435,220],['pine',2050,329,170],
+  ['pine',2070,-333,232],['tree',2310,-247,171],['pine',2460,-303,225],
+  ['tree',2340,377,217],['pine',2525,204,177]
+]
