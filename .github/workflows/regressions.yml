@@ -10,7 +10,7 @@ on:
 
 defaults:
   run:
-    working-directory: Wonderwood
+    working-directory: old/Wonderwood
 
 jobs:
   browser:
@@ -67,7 +67,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: wonderwood-playable-preview
-          path: Wonderwood/dist/wonderwood.html
+          path: old/Wonderwood/dist/wonderwood.html
           if-no-files-found: error
       - name: Upload visual previews
         if: always()
@@ -75,14 +75,14 @@ jobs:
         with:
           name: wonderwood-previews
           path: |
-            Wonderwood/dist/preview-*.png
-            Wonderwood/dist/preview-levels.svg
-            Wonderwood/dist/level-diagnostics.json
-            Wonderwood/dist/route-probes.json
-            Wonderwood/dist/preview-route-probes.svg
-            Wonderwood/dist/art-jobs.json
-            Wonderwood/dist/art-guides/*.svg
-            Wonderwood/dist/performance-report.json
+            old/Wonderwood/dist/preview-*.png
+            old/Wonderwood/dist/preview-levels.svg
+            old/Wonderwood/dist/level-diagnostics.json
+            old/Wonderwood/dist/route-probes.json
+            old/Wonderwood/dist/preview-route-probes.svg
+            old/Wonderwood/dist/art-jobs.json
+            old/Wonderwood/dist/art-guides/*.svg
+            old/Wonderwood/dist/performance-report.json
           if-no-files-found: ignore
 
   phaser:
@@ -107,11 +107,11 @@ jobs:
         with:
           name: experimental-gameplay-source
           path: |
-            Wonderwood/phaser/src/
-            Wonderwood/phaser/levels/
-            Wonderwood/phaser/tests/
-            Wonderwood/phaser/package.json
-            Wonderwood/src/platform/world-compiler.js
+            old/Wonderwood/phaser/src/
+            old/Wonderwood/phaser/levels/
+            old/Wonderwood/phaser/tests/
+            old/Wonderwood/phaser/package.json
+            old/Wonderwood/src/platform/world-compiler.js
           if-no-files-found: error
       - name: Test Phaser gameplay and cave geometry
         run: npm test --prefix phaser
@@ -176,7 +176,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: experimental-geometry-review
-          path: Wonderwood/dist/future-chapter-guides/
+          path: old/Wonderwood/dist/future-chapter-guides/
           if-no-files-found: ignore
       - name: Build standalone Phaser game
         if: success() || failure()
@@ -194,14 +194,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: experimental-collision-captures
-          path: Wonderwood/dist/graybox-screenshots/*.png
+          path: old/Wonderwood/dist/graybox-screenshots/*.png
           if-no-files-found: ignore
       - name: Upload complete playable game (including three grayboxes)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: wonderwood-main-game-with-grayboxes
-          path: Wonderwood/dist/wonderwood-phaser.html
+          path: old/Wonderwood/dist/wonderwood-phaser.html
           if-no-files-found: error
       - name: Upload playable Phaser and Cavern Ascent preview
         if: always()
@@ -209,6 +209,6 @@ jobs:
         with:
           name: cavern-ascent-phaser-preview
           path: |
-            Wonderwood/dist/wonderwood-phaser.html
-            Wonderwood/dist/phaser-chapter-cavern-ascent.png
+            old/Wonderwood/dist/wonderwood-phaser.html
+            old/Wonderwood/dist/phaser-chapter-cavern-ascent.png
           if-no-files-found: ignore
