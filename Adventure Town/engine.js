@@ -106,6 +106,9 @@ export function step(g,lead={},partner={}){
   g.tick++
   g.age++
   if(g.mode==='won') return
+  if((g.mode==='orb' || g.mode==='meet') && partner.press && g.players[1].bubble){
+    Object.assign(g.players[1],g.players[0],{bubble:false})
+  }
   if(g.mode==='orb'){
     if(g.age>=38){
       g.caught=true
@@ -131,5 +134,8 @@ export function step(g,lead={},partner={}){
     if(g.mode!==start || one!==g.players[0]) return
   }
   if(Math.abs(one.x-two.x)>370 || Math.abs(one.y-two.y)>180) two.bubble=true
-  if(two.bubble) Object.assign(two,{x:one.x+(one.x>1650?-65:65),y:one.y-60,walking:false})
+  if(two.bubble){
+    const left=g.mode==='jump'?one.x>780:one.x>1650 || one.dir===1 && one.x>110
+    Object.assign(two,{x:one.x+(left?-80:80),y:Math.max(95,one.y-55),walking:false})
+  }
 }

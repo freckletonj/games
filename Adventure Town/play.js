@@ -1,0 +1,34 @@
+import {begin,step} from './engine.js'
+import {render} from './view.js'
+
+const game=begin()
+const held=new Set(), pressed=new Set()
+window.onkeydown=e=>{
+  if(e.repeat) return
+  held.add(e.code)
+  pressed.add(e.code)
+}
+window.onkeyup=e=>held.delete(e.code)
+window.onblur=()=>{ held.clear(); pressed.clear() }
+function controls(left,right,up,down,jump,form,act,orb,back){
+  return {
+    dx:held.has(right)-held.has(left),dy:held.has(down)-held.has(up),
+    jump:pressed.has(jump),form:pressed.has(form),act:pressed.has(act),
+    orb:pressed.has(orb),back:pressed.has(back),
+    press:[left,right,up,down,jump,form].some(k=>pressed.has(k))
+  }
+}
+let last=performance.now(),acc=0
+function loop(now){
+  acc+=Math.min(now-last,100)*.06
+  last=now
+  while(acc>=1){
+    step(game,controls('KeyA','KeyD','KeyW','KeyS','Space','KeyT','KeyF','KeyG','Escape'),
+      controls('ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','ShiftRight'))
+    pressed.clear()
+    acc--
+  }
+  render(game)
+  requestAnimationFrame(loop)
+}
+requestAnimationFrame(loop)

@@ -1,1 +1,15 @@
-{"private":true,"type":"module","scripts":{"test":"node --test","build":"node build.js","guides":"node guides.js"}}
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "build": "node build.js",
+    "guides": "node guides.js",
+    "draft": "node guides.js && node build.js --draft",
+    "replay": "node build.js && node replay.js"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.100",
+    "sharp": "0.35.6"
+  }
+}
